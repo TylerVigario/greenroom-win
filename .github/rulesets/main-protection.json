@@ -19,19 +19,21 @@
     {
       "type": "pull_request",
       "parameters": {
-        "required_approving_review_count": 0,
+        "allowed_merge_methods": ["squash"],
         "dismiss_stale_reviews_on_push": true,
         "require_code_owner_review": false,
+        "require_extra_approval_for_unattributed_changes": true,
         "require_last_push_approval": false,
+        "required_approving_review_count": 0,
         "required_review_thread_resolution": false,
-        "allowed_merge_methods": ["squash"]
+        "required_reviewers": []
       }
     },
     {
       "type": "required_status_checks",
       "parameters": {
-        "strict_required_status_checks_policy": false,
         "do_not_enforce_on_create": false,
+        "strict_required_status_checks_policy": false,
         "required_status_checks": [
           { "context": "manifest" },
           { "context": "parse" },
@@ -54,9 +56,6 @@
           }
         ]
       }
-    },
-    { "type": "deletion" },
-    { "type": "non_fast_forward" },
-    { "type": "required_linear_history" }
+    }
   ]
 }

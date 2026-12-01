@@ -89,7 +89,7 @@ ci/check.ps1                    the gate
 ci/set-manifest-version.ps1     release hook: version + that version's release notes
 tests/                          Pester
 docs/                           provisioning, gotchas, troubleshooting
-.github/rulesets/main.json      branch protection payload, applied from the tree
+.github/rulesets/               the ruleset payloads, applied from the tree
 CHANGELOG.md
 ```
 
