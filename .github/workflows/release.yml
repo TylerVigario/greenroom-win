@@ -389,36 +389,26 @@ jobs:
           }
 
       # PACKED ONCE, and that one file goes everywhere: attested, published to the gallery,
-      # attached to the GitHub Release. Packing is not reproducible -- the same tree packed
-      # twice differs in timestamps and a generated file name -- so a second pack would be a
-      # different artifact, and an attestation for one says nothing about the other.
+      # attached to the GitHub Release. It is packed by ci/pack.ps1, the script every pull
+      # request's `package` job runs, which packs the committed tree deterministically: the
+      # same tree and the same PSResourceGet give the same bytes, so a rebuild from the tag
+      # can be compared with the file the gallery serves.
       #
-      # Packed from the tree the construct step proved identical to the commit GitHub built,
-      # so the package, the tag and the attestation all describe the same source. A dry run
-      # packs too, which proves the step; it attests and publishes nothing.
+      # Packed from HEAD, whose tree the construct step proved identical to the commit GitHub
+      # built, so the package, the tag and the attestation all describe the same source. A
+      # dry run packs too, which proves the step; it attests and publishes nothing.
       - name: Pack the module
         id: pack
         shell: pwsh
-        run: |
-          Import-Module Microsoft.PowerShell.PSResourceGet -Force -RequiredVersion (Import-PowerShellDataFile ./ci/toolchain.psd1).Modules['Microsoft.PowerShell.PSResourceGet']
-          $out = Join-Path $env:RUNNER_TEMP 'package'
-          New-Item -ItemType Directory -Force $out | Out-Null
-          Compress-PSResource -Path ./Greenroom -DestinationPath $out -ErrorAction Stop
-          $pkg = @(Get-ChildItem $out -Filter *.nupkg)
-          if ($pkg.Count -ne 1) { throw "expected one package in $out, found $($pkg.Count)" }
-          $sha = (Get-FileHash $pkg[0].FullName -Algorithm SHA256).Hash.ToLower()
-          Write-Host "packed $($pkg[0].Name) sha256:$sha"
-          "nupkg=$($pkg[0].FullName)" >> $env:GITHUB_OUTPUT
-          "sha256=$sha" >> $env:GITHUB_OUTPUT
+        run: ./ci/pack.ps1 -OutputDirectory "$env:RUNNER_TEMP/package"
 
       # PROVENANCE, BEFORE PUBLICATION. The attestation binds the package's digest to this
       # workflow, this commit and this run, signed and entered in a public transparency log.
       # It exists at publication or never -- it cannot be added to a version afterwards -- so
       # it comes first: nothing reaches the gallery unattested.
       #
-      # If the publish then fails, a re-run packs again, and the new bytes get their own
-      # attestation. The first one names bytes no channel serves, so no hash anyone computes
-      # will ever match it; it cannot vouch for something that was installed.
+      # If the publish then fails, a re-run packs the same tree into the same bytes and
+      # attests them again: two attestations for one file, from two runs, both true.
       - name: Attest the package
         if: ${{ !inputs.dry-run }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2

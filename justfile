@@ -48,6 +48,10 @@ analyze:
 test:
     @pwsh -NoProfile -File ./ci/check.ps1 -Phase test
 
+# The package a release would publish, packed the way the release packs it, into ./out.
+package:
+    @pwsh -NoProfile -File ./ci/pack.ps1 -OutputDirectory ./out -Validate
+
 # The three below need cocogitto on PATH. `just check` deliberately does not -- the gate
 # stays runnable with nothing but pwsh, and commit tooling is not something you should have
 # to install to find out whether the tree is sound.

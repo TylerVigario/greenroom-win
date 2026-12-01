@@ -45,6 +45,7 @@ source install exactly as it does to a gallery one.
 ```powershell
 just check          # everything CI enforces: manifest, parse, json, analyze, test
 just test           # one phase
+just package        # the package a release would publish, packed the same way
 pwsh ./ci/check.ps1 # the same thing without just
 ```
 
@@ -90,6 +91,7 @@ Greenroom/
 assets/                         package icon (repository only, not shipped in the module)
 ci/check.ps1                    the gate
 ci/toolchain.psd1               the exact version of every module the checks and release run
+ci/pack.ps1                     the package, packed deterministically; run by CI and the release
 ci/set-manifest-version.ps1     release hook: version + that version's release notes
 tests/                          Pester
 docs/                           provisioning, gotchas, troubleshooting

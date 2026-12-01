@@ -1,8 +1,9 @@
 name: CI
 
-# Does the tree hold up. Six jobs, one per thing that can fail for its own reason -- the
-# module's contract, its syntax, the payloads it ships, its static analysis, and its
-# behaviour on each PowerShell edition: pwsh 7 and in-box Windows PowerShell 5.1.
+# Does the tree hold up. Seven jobs, one per thing that can fail for its own reason -- the
+# module's contract, its syntax, the payloads it ships, its static analysis, its behaviour
+# on each PowerShell edition (pwsh 7 and in-box Windows PowerShell 5.1), and the package a
+# release would publish.
 #
 # ONE JOB PER CHECK, not per phase-group. A job reports a single status when it ends, so
 # grouping a fast check with a slow one holds the fast answer hostage: measured on this
@@ -20,11 +21,10 @@ name: CI
 # json phase asserts every context in .github/rulesets/main-protection.json resolves to a job,
 # so that mistake is a red check rather than a wedged branch.
 #
-# ONE FILE, because these five answer one question on one trigger. Commit convention and
-# releases have different triggers and live in their own workflows. When there is a build
-# to run, it belongs here too, with `needs:` on these -- artifacts are scoped to a
-# workflow run, and anything downstream keyed on `workflow_run` names one workflow rather
-# than enumerating five and working out whether all of them passed.
+# ONE FILE, because these answer one question on one trigger. Commit convention and
+# releases have different triggers and live in their own workflows. The package is built
+# here for the same reason, and does not wait on the other jobs: it is its own required
+# context, and holding it behind the checks would only delay its answer.
 #
 # NO `paths:` filter, deliberately. A required check with a path filter never reports on a
 # pull request that touches nothing it matches, and the branch wedges waiting for it.
@@ -159,3 +159,24 @@ jobs:
       - name: test
         shell: powershell
         run: .\ci\check.ps1 -Phase test
+
+  # THE PACKAGE A RELEASE WOULD PUBLISH, built the way the release builds it: the same
+  # script, the same runner image, the same PSResourceGet. A change that breaks packing is
+  # found on its pull request rather than at release time, after the version commit already
+  # exists. ci/pack.ps1 is deterministic, so this package and a release's package from the
+  # same tree are the same file; its hash is in the job summary. -Validate installs it
+  # through PSResourceGet, from a temporary local repository.
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          modules: Microsoft.PowerShell.PSResourceGet
+      - name: Pack the module
+        shell: pwsh
+        run: ./ci/pack.ps1 -OutputDirectory "$env:RUNNER_TEMP/package" -Validate
