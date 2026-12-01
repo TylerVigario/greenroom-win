@@ -109,6 +109,7 @@ env:
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # The App secrets live on the `release` environment -- a job must name the environment to
     # read its secrets. The environment restricts deployments to `main`, so a release.yml
     # dispatched from a branch cannot reach the secrets at all.
