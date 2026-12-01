@@ -119,7 +119,7 @@ function Test-JsonFile {
     # workflows are missing would be a fail-OPEN path in a guard whose whole justification
     # is failing closed: delete either and the check goes green while validating nothing,
     # which is the silent under-coverage that one context per job exists to avoid.
-    $payload = '.github/rulesets/main.json'
+    $payload = '.github/rulesets/main-protection.json'
     $wfDir = '.github/workflows'
     $wfFiles = @()
     if (Test-Path $wfDir) { $wfFiles = @(Get-ChildItem $wfDir -File -Include *.yml, *.yaml -Recurse) }

@@ -17,7 +17,7 @@ name: CI
 #
 # The cost of that choice is real and accepted: renaming a job here is a protection
 # change, and forgetting leaves the ruleset waiting on a context nothing will report. The
-# json phase asserts every context in .github/rulesets/main.json resolves to a job below,
+# json phase asserts every context in .github/rulesets/main-protection.json resolves to a job,
 # so that mistake is a red check rather than a wedged branch.
 #
 # ONE FILE, because these five answer one question on one trigger. Commit convention and
@@ -53,10 +53,12 @@ jobs:
   # resolve, and a manifest that does not load takes the whole module with it.
   manifest:
     runs-on: windows-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: just manifest
         shell: pwsh
@@ -66,10 +68,12 @@ jobs:
   # same reason: a malformed format file imports fine and the view simply does not exist.
   parse:
     runs-on: windows-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: just parse
         shell: pwsh
@@ -79,20 +83,24 @@ jobs:
   # asserts every required context named in that payload exists as a job in this file.
   json:
     runs-on: windows-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - run: just json
         shell: pwsh
 
   analyze:
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          persist-credentials: false
       - uses: ./.github/actions/setup
         with:
           modules: PSScriptAnalyzer=1.21.0
@@ -110,10 +118,12 @@ jobs:
   # a manual measurement on the reference host.
   test-core:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          persist-credentials: false
       - uses: ./.github/actions/setup
         with:
           modules: Pester=5.0.0
@@ -132,10 +142,12 @@ jobs:
   # under pwsh, where 5.1 cannot see it. 5.1 ships Pester 3.4.0 and the suite needs 5+.
   test-desktop:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          persist-credentials: false
       - name: Ensure Pester 5+ for Windows PowerShell 5.1
         shell: powershell
         run: |

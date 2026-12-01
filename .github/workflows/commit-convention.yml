@@ -51,11 +51,13 @@ jobs:
   pr-title:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # cog verify reads one string and cog.toml. No history needed.
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Install cocogitto
         run: |
@@ -86,11 +88,13 @@ jobs:
   history:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # cog check walks history, so it needs all of it.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Install cocogitto
         run: |
