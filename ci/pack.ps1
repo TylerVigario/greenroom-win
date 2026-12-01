@@ -12,6 +12,9 @@
 # the package. `git archive` applies the checkout's line-ending conversion, which on Windows
 # turns this repository's LF into CRLF, so it runs with core.autocrlf off and core.eol lf.
 #
+# THE LICENCE GOES INSIDE. A copy taken from the gallery or a release never sees the tree,
+# so LICENSE is packed beside the manifest and installs with the module.
+#
 # WHAT Compress-PSResource LEAVES NON-DETERMINISTIC, and what this does about it:
 #   * every entry's timestamp is the file's mtime, or the moment of packing for the
 #     metadata it generates. The package is rewritten with one fixed timestamp.
@@ -115,9 +118,10 @@ New-Item -ItemType Directory -Force $work | Out-Null
 try {
     # The committed module, byte for byte.
     $archive = Join-Path $work 'source.zip'
-    git -c core.autocrlf=false -c core.eol=lf archive --format=zip -o $archive $Revision Greenroom
+    git -c core.autocrlf=false -c core.eol=lf archive --format=zip -o $archive $Revision Greenroom LICENSE
     if ($LASTEXITCODE) { throw "git archive $Revision failed" }
     Expand-Archive -Path $archive -DestinationPath (Join-Path $work 'source')
+    Move-Item (Join-Path $work 'source/LICENSE') (Join-Path $work 'source/Greenroom/LICENSE')
 
     $raw = Join-Path $work 'raw'
     New-Item -ItemType Directory -Force $raw | Out-Null
