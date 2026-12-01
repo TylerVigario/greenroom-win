@@ -202,20 +202,24 @@ function Test-JsonFile {
 # machine of whoever ran it, and it silently upgrades the rule set the gate enforces, so
 # a green tree can turn red with no commit in between. Provisioning belongs to whoever
 # owns the machine -- CI does it in a named step, a person does it once.
+#
+# The version is exact, from ci/toolchain.psd1, the file CI installs from: a newer analyzer
+# or test runner on one machine is a different gate from the one CI runs.
+$toolchain = Import-PowerShellDataFile ./ci/toolchain.psd1
 function Assert-CheckModule {
-    param([string]$Name, [version]$Minimum, [string]$Install)
-    $have = Get-Module -ListAvailable $Name | Where-Object Version -ge $Minimum
-    if ($have) { return }
-    Write-Host "   $Name $Minimum or newer is not installed" -ForegroundColor Red
-    Write-Host "     $Install"
+    param([string]$Name)
+    $version = [version]$toolchain.Modules[$Name]
+    if (Get-Module -ListAvailable $Name | Where-Object Version -eq $version) { return }
+    Write-Host "   $Name $version is not installed" -ForegroundColor Red
+    Write-Host "     Install-Module $Name -RequiredVersion $version -Scope CurrentUser -SkipPublisherCheck"
     Failed $Name
 }
 
 function Test-Analyze {
     Announce 'analyze'
-    Assert-CheckModule PSScriptAnalyzer '1.21.0' 'Install-Module PSScriptAnalyzer -Scope CurrentUser'
+    Assert-CheckModule PSScriptAnalyzer
     if ($script:failed -contains 'PSScriptAnalyzer') { return }
-    Import-Module PSScriptAnalyzer
+    Import-Module PSScriptAnalyzer -RequiredVersion $toolchain.Modules['PSScriptAnalyzer']
     $r = @(Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error, Warning)
     if ($r.Count) {
         $r | Sort-Object ScriptName, Line | ForEach-Object {
@@ -229,9 +233,9 @@ function Test-Analyze {
 
 function Test-Pester {
     Announce 'test'
-    Assert-CheckModule Pester '5.0.0' 'Install-Module Pester -Scope CurrentUser -SkipPublisherCheck -MinimumVersion 5.0.0'
+    Assert-CheckModule Pester
     if ($script:failed -contains 'Pester') { return }
-    Import-Module Pester -MinimumVersion 5.0.0
+    Import-Module Pester -RequiredVersion $toolchain.Modules['Pester']
     $cfg = New-PesterConfiguration
     $cfg.Run.Path = './tests'
     $cfg.Run.PassThru = $true
@@ -253,8 +257,16 @@ switch ($Phase) {
     'json'     { Test-JsonFile }
     'analyze'  { Test-Analyze }
     'test'     { Test-Pester }
+    # EACH PHASE IN ITS OWN PROCESS, as CI runs them, one job apiece. In one process the
+    # analyzer resolves the test files' commands and auto-loads the newest Pester on the
+    # machine, and the test phase then cannot load the version ci/toolchain.psd1 names.
     # Ordered so the cheapest failure surfaces first.
-    default    { Test-Manifest; Test-Parse; Test-JsonFile; Test-Analyze; Test-Pester }
+    default {
+        foreach ($p in 'manifest', 'parse', 'json', 'analyze', 'test') {
+            & pwsh -NoProfile -File $PSCommandPath -Phase $p
+            if ($LASTEXITCODE) { $script:failed += $p }
+        }
+    }
 }
 
 if ($failed.Count) {

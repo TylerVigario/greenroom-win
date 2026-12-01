@@ -372,22 +372,20 @@ jobs:
       # past, for the same reason the check jobs declare their modules: a runner image that
       # stops shipping PSResourceGet should fail HERE, in a step about dependencies.
       #
-      # Present is not enough: packing once needs Compress-PSResource and
-      # `Publish-PSResource -NupkgPath`, which older PSResourceGet does not have. So the check
-      # is for the command, and an install that still lacks it fails here.
+      # The version is the one ci/toolchain.psd1 names, not whatever the runner image ships:
+      # the packer is part of what makes the package, so a release packs with the version the
+      # tree names. The steps that pack and publish import that version explicitly, because
+      # a new pwsh process otherwise loads the newest one present.
       - name: Ensure PSResourceGet
         shell: pwsh
         run: |
-          if (Get-Command Compress-PSResource -ErrorAction SilentlyContinue) {
-            Write-Host "PSResourceGet: present, $((Get-Command Compress-PSResource).Version)"
+          $version = (Import-PowerShellDataFile ./ci/toolchain.psd1).Modules['Microsoft.PowerShell.PSResourceGet']
+          if (Get-Module -ListAvailable Microsoft.PowerShell.PSResourceGet | Where-Object Version -eq ([version]$version)) {
+            Write-Host "PSResourceGet $version`: present"
           }
           else {
-            Write-Host "PSResourceGet: installing"
-            Install-Module Microsoft.PowerShell.PSResourceGet -Scope CurrentUser -Force -AllowClobber
-            Import-Module Microsoft.PowerShell.PSResourceGet -Force
-            if (-not (Get-Command Compress-PSResource -ErrorAction SilentlyContinue)) {
-              throw 'PSResourceGet has no Compress-PSResource; the package cannot be packed once'
-            }
+            Write-Host "PSResourceGet $version`: installing"
+            Install-Module Microsoft.PowerShell.PSResourceGet -RequiredVersion $version -Scope CurrentUser -Force -AllowClobber
           }
 
       # PACKED ONCE, and that one file goes everywhere: attested, published to the gallery,
@@ -402,6 +400,7 @@ jobs:
         id: pack
         shell: pwsh
         run: |
+          Import-Module Microsoft.PowerShell.PSResourceGet -Force -RequiredVersion (Import-PowerShellDataFile ./ci/toolchain.psd1).Modules['Microsoft.PowerShell.PSResourceGet']
           $out = Join-Path $env:RUNNER_TEMP 'package'
           New-Item -ItemType Directory -Force $out | Out-Null
           Compress-PSResource -Path ./Greenroom -DestinationPath $out -ErrorAction Stop
@@ -446,6 +445,7 @@ jobs:
           PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
           NUPKG: ${{ steps.pack.outputs.nupkg }}
         run: |
+          Import-Module Microsoft.PowerShell.PSResourceGet -Force -RequiredVersion (Import-PowerShellDataFile ./ci/toolchain.psd1).Modules['Microsoft.PowerShell.PSResourceGet']
           Publish-PSResource -NupkgPath $env:NUPKG -Repository PSGallery -ApiKey $env:PSGALLERY_API_KEY -ErrorAction Stop
           Write-Host "published $(Split-Path $env:NUPKG -Leaf) to PSGallery"
 

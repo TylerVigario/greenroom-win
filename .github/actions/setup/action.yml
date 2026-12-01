@@ -1,5 +1,5 @@
 name: Set up a check job
-description: just, plus whichever PowerShell modules the phase needs.
+description: just, plus whichever PowerShell modules the phase needs, at the versions ci/toolchain.psd1 names.
 
 # Every check job needs the same two or three lines. Composite actions are what that
 # duplication is for, so the jobs stay one `uses:` and one `run:` and there is one place
@@ -9,32 +9,33 @@ description: just, plus whichever PowerShell modules the phase needs.
 # repository, so the repository has to be on disk before `uses: ./...` can resolve. The
 # checkout step stays in the job that needs it.
 #
-# `modules` is a phase's requirement rather than a fixed list, so the manifest, parse and
+# `modules` names a phase's requirement rather than a fixed list, so the manifest, parse and
 # json jobs install nothing at all. They need pwsh and the tree, which every runner has.
+# The VERSIONS are not here: they are in ci/toolchain.psd1, which ci/check.ps1 also reads
+# and refuses any other version against, so CI and a working tree run the same gate.
 #
-# THERE IS NO CACHE STEP, and there was one until it was measured. windows-latest already
-# ships both modules, so the step below never installs anything, so nothing new ever lands
-# in the module path, so there is nothing to save and every run reported
-# "Cache not found for input keys". It cost two jobs a step apiece and bought nothing. If a
-# runner image ever drops a module the install runs once and takes seconds -- cheaper than
-# a cache that misses on every run and reads as though it were working.
+# THERE IS NO CACHE STEP. An install of an exact version from the gallery takes seconds,
+# and a cache keyed on it would save little against a step that reads as working while it
+# misses.
 
 inputs:
   modules:
     description: >
-      PowerShell modules this phase requires, as `Name=MinimumVersion` pairs separated by
-      spaces. Empty means the phase needs none.
+      PowerShell modules this phase requires, by name, separated by spaces. Each is
+      installed at the exact version ci/toolchain.psd1 names. Empty means none.
     required: false
     default: ''
 
 runs:
   using: composite
   steps:
+    # An exact version of just, not the latest: what a job downloads is what was reviewed.
     - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+      with:
+        just-version: '1.59.0'
 
     # Provisioning is a NAMED STEP, not something a check does to a machine on its way
-    # past. It is usually a no-op -- windows-latest ships both modules today -- and it
-    # exists so a runner image that drops one fails here, in a step about dependencies,
+    # past, so a module that cannot be installed fails here, in a step about dependencies,
     # rather than somewhere inside a check. The gate itself never installs anything.
     - name: Ensure PowerShell modules
       if: inputs.modules != ''
@@ -42,13 +43,15 @@ runs:
       env:
         MODULES: ${{ inputs.modules }}
       run: |
-        foreach ($spec in $env:MODULES -split '\s+' | Where-Object { $_ }) {
-          $name, $min = $spec -split '=', 2
-          if (Get-Module -ListAvailable $name | Where-Object Version -ge ([version]$min)) {
-            Write-Host "$name $min or newer: present"
+        $toolchain = Import-PowerShellDataFile ./ci/toolchain.psd1
+        foreach ($name in $env:MODULES -split '\s+' | Where-Object { $_ }) {
+          $version = $toolchain.Modules[$name]
+          if (-not $version) { throw "$name has no version in ci/toolchain.psd1" }
+          if (Get-Module -ListAvailable $name | Where-Object Version -eq ([version]$version)) {
+            Write-Host "$name $version`: present"
           }
           else {
-            Write-Host "$name $min or newer: installing"
-            Install-Module $name -Scope CurrentUser -Force -SkipPublisherCheck -MinimumVersion $min
+            Write-Host "$name $version`: installing"
+            Install-Module $name -RequiredVersion $version -Scope CurrentUser -Force -SkipPublisherCheck
           }
         }

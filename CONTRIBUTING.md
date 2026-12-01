@@ -48,10 +48,13 @@ just test           # one phase
 pwsh ./ci/check.ps1 # the same thing without just
 ```
 
-CI runs the same phases out of the same file, one job each, so a green local run and a
-green pull request mean the same thing. **The gate needs nothing but pwsh** — deliberately,
-because it has to stay runnable on a host with no network and no extra tooling, which is
-the situation you are in precisely when something is already broken.
+CI runs the same phases out of the same file, one job each, and `just check` runs each
+phase in its own process the same way, so a green local run and a green pull request mean
+the same thing. **The gate needs nothing but pwsh and the modules `ci/toolchain.psd1`
+names, at exactly those versions** — a newer analyzer or test runner would be a different
+gate from the one CI runs. A phase whose module is missing says which version to install.
+It needs no network once they are installed, which matters precisely when something is
+already broken.
 
 Tests run on **both editions** in CI: `test-core` under pwsh 7 and `test-desktop` under
 Windows PowerShell 5.1. A local run only proves the edition you ran it on.
@@ -86,6 +89,7 @@ Greenroom/
   Assets/                       watchdog, launcher, vbs entry point, settings template
 assets/                         package icon (repository only, not shipped in the module)
 ci/check.ps1                    the gate
+ci/toolchain.psd1               the exact version of every module the checks and release run
 ci/set-manifest-version.ps1     release hook: version + that version's release notes
 tests/                          Pester
 docs/                           provisioning, gotchas, troubleshooting

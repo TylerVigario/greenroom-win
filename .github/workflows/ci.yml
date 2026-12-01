@@ -103,7 +103,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
-          modules: PSScriptAnalyzer=1.21.0
+          modules: PSScriptAnalyzer
       - run: just analyze
         shell: pwsh
 
@@ -126,7 +126,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
-          modules: Pester=5.0.0
+          modules: Pester
       - run: just test
         shell: pwsh
 
@@ -139,7 +139,8 @@ jobs:
   #
   # `shell: powershell` is Windows PowerShell 5.1; `pwsh` would be 7. Pester is installed
   # in a 5.1 step so it lands on the 5.1 module path -- the composite setup action installs
-  # under pwsh, where 5.1 cannot see it. 5.1 ships Pester 3.4.0 and the suite needs 5+.
+  # under pwsh, where 5.1 cannot see it. 5.1 ships Pester 3.4.0; the suite runs on the
+  # version ci/toolchain.psd1 names.
   test-desktop:
     runs-on: windows-latest
     timeout-minutes: 20
@@ -148,11 +149,12 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
-      - name: Ensure Pester 5+ for Windows PowerShell 5.1
+      - name: Ensure Pester for Windows PowerShell 5.1
         shell: powershell
         run: |
-          if (-not (Get-Module -ListAvailable Pester | Where-Object { $_.Version -ge [version]'5.0.0' })) {
-            Install-Module Pester -Scope CurrentUser -Force -SkipPublisherCheck -MinimumVersion 5.0.0
+          $version = (Import-PowerShellDataFile .\ci\toolchain.psd1).Modules['Pester']
+          if (-not (Get-Module -ListAvailable Pester | Where-Object { $_.Version -eq [version]$version })) {
+            Install-Module Pester -RequiredVersion $version -Scope CurrentUser -Force -SkipPublisherCheck
           }
       - name: test
         shell: powershell

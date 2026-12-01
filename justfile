@@ -9,9 +9,9 @@
 # the gate's logic lives in ci/check.ps1 -- just's shebang recipes require cygpath on
 # Windows, which is this repository's whole audience.
 #
-# The gate needs NOTHING but pwsh. That is deliberate: it has to stay runnable on a host
-# with no network and no extra tooling, which is the situation you are in precisely when
-# something is already broken.
+# The gate needs NOTHING but pwsh and the modules ci/toolchain.psd1 names, at those exact
+# versions. It has to stay runnable on a host with no network, which is the situation you
+# are in precisely when something is already broken.
 
 set shell := ["pwsh", "-NoLogo", "-NoProfile", "-Command"]
 
