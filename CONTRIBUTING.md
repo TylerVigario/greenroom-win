@@ -12,6 +12,12 @@ and is never linted.
 Both are checked by CI rather than trusted: `pr-title` lints the title exactly as
 `cog verify` would, and the branch cannot merge until every required check reports.
 
+**A change to a workflow carries its lockfile.** `.github/workflows/actions.lock` records
+the commit every action reference resolves to. After adding a workflow or changing any
+`uses:`, run `gh actions-lock` (the `github/gh-actions-lock` extension) and commit the
+result with the change; the `actions-lock` check fails a pull request whose lockfile is out
+of step.
+
 ## Working from source
 
 For working *on* greenroom rather than using it — a local folder as a repository, no

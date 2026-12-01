@@ -5,9 +5,11 @@
 # new versions when nothing is wrong, which is the half that keeps a pin from quietly
 # aging into one.
 #
-# PINS ARE COMMITS, with the release they came from as a trailing comment:
-# `actions/checkout@<40-hex sha> # v7.0.1`. A tag names whatever it points at today; a
-# commit names one set of bits. Dependabot rewrites the commit and the comment together.
+# WORKFLOWS NAME A RELEASE TAG; THE LOCKFILE HOLDS THE COMMIT. `actions/checkout@v7.0.1` in
+# a workflow, and the commit it resolved to in .github/workflows/actions.lock, which
+# `gh actions-lock` writes and the runner holds the workflow to. Dependabot moves the tag
+# and regenerates that action's lockfile entries in the same pull request, and the
+# `actions-lock` check verifies the result.
 #
 # A NEW VERSION WAITS A WEEK. `cooldown` holds a release for seven days before Dependabot
 # proposes it, so a compromised release is usually found and pulled before it is taken.

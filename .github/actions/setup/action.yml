@@ -5,9 +5,9 @@ description: just, plus whichever PowerShell modules the phase needs, at the ver
 # duplication is for, so the jobs stay one `uses:` and one `run:` and there is one place
 # to change when a version moves.
 #
-# CHECKOUT IS NOT IN HERE, and cannot be: a local composite action is a file in the
-# repository, so the repository has to be on disk before `uses: ./...` can resolve. The
-# checkout step stays in the job that needs it.
+# CHECKOUT IS NOT IN HERE. Each job checks out the tree it tests, with its own depth and
+# no stored credential; this action only provisions. Workflows call it as
+# `$/.github/actions/setup`, the same-repository form the actions lockfile can follow.
 #
 # `modules` names a phase's requirement rather than a fixed list, so the manifest, parse and
 # json jobs install nothing at all. They need pwsh and the tree, which every runner has.
@@ -30,7 +30,7 @@ runs:
   using: composite
   steps:
     # An exact version of just, not the latest: what a job downloads is what was reviewed.
-    - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
+    - uses: extractions/setup-just@v4.0.0
       with:
         just-version: '1.59.0'
 
