@@ -61,18 +61,55 @@ things it cannot observe: [docs/troubleshooting.md](docs/troubleshooting.md#did-
 
 ### Verifying where it came from
 
-Each release's package is attested: a signed record, in a public transparency log, of the
-workflow, commit and run that built it. The gallery serves the package exactly as it was
-published, so the file you install can be checked against that record:
+Each release's package carries two signed claims, and both can be checked. The gallery
+serves the package exactly as it was published, and the same file is attached to the
+version's [GitHub Release](https://github.com/TylerVigario/greenroom-win/releases).
+
+**Where it came from.** The package is attested: a signed record, in a public transparency
+log, of the workflow, commit and run that built it. Name the workflow that signs and the
+branch it runs from, because the repository alone would admit an attestation from any
+workflow in it, built from any branch:
 
 ```powershell
 Save-PSResource Greenroom -Version <version> -AsNupkg -Path . -TrustRepository
-gh attestation verify .\Greenroom.<version>.nupkg --repo TylerVigario/greenroom-win
+gh attestation verify .\Greenroom.<version>.nupkg --repo TylerVigario/greenroom-win `
+  --signer-workflow TylerVigario/greenroom-win/.github/workflows/release.yml `
+  --source-ref refs/heads/main
 ```
 
-The same file is attached to the version's [GitHub Release](https://github.com/TylerVigario/greenroom-win/releases),
-so comparing hashes works without `gh` as well. Releases before attestation was added carry
-no attestation.
+At a terminal a pass prints `✓ Verification succeeded!` with the matching attestation's
+details. **From a script it prints nothing and exits 0**, so check the exit code, or add
+`--format json`, which for 0.8.0 includes
+`"buildSignerURI":"https://github.com/TylerVigario/greenroom-win/.github/workflows/release.yml@refs/heads/main"`.
+From the release after 0.8.0, the attestation bundle is attached to the Release beside the
+package, as `Greenroom.<version>.nupkg.sigstore.json`. Pass it with `--bundle` and the
+check no longer needs the copy GitHub stores.
+
+**That it is what the version published.** Releases are immutable, and GitHub signs each
+one's tag and asset digests:
+
+```powershell
+gh release verify-asset v<version> .\Greenroom.<version>.nupkg --repo TylerVigario/greenroom-win
+```
+
+It prints the digest it calculated for the file, and a pass ends with
+`✓ Verification succeeded! Greenroom.<version>.nupkg is present in release v<version>`.
+
+**And a rebuild matches it.** `ci/pack.ps1` packs the committed tree deterministically,
+with the PSResourceGet version `ci/toolchain.psd1` names, so a package built again from the
+tag is the same file, byte for byte:
+
+```powershell
+git checkout v<version>
+$psrg = (Import-PowerShellDataFile ./ci/toolchain.psd1).Modules['Microsoft.PowerShell.PSResourceGet']
+Install-Module Microsoft.PowerShell.PSResourceGet -RequiredVersion $psrg -Scope CurrentUser
+pwsh ./ci/pack.ps1 -OutputDirectory ./rebuild
+(Get-FileHash ./rebuild/Greenroom.<version>.nupkg).Hash.ToLower()   # the digest verify-asset printed
+```
+
+Releases before attestation was added carry no attestation. Releases up to 0.8.0 were
+packed before `ci/pack.ps1` existed, so they have no bundle attached and do not rebuild to
+the same bytes.
 
 ---
 
