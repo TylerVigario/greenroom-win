@@ -14,3 +14,7 @@
 # between a demo recording and CRLF translation.
 *.png binary
 *.gif binary
+
+# The git hooks are shell scripts git runs through sh, which reads a CRLF line as a command
+# ending in a carriage return. They stay LF in every working copy.
+.githooks/* text eol=lf

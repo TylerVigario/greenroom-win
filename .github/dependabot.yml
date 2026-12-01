@@ -17,8 +17,8 @@
 #
 # ONLY github-actions. There is no other ecosystem here -- the module is PowerShell, the
 # modules its checks and release run are exact versions in ci/toolchain.psd1, and
-# cocogitto is fetched as a release binary pinned by version and checksum inside a
-# workflow step, which no ecosystem models. Those stay a human decision.
+# cocogitto is fetched as a release binary pinned by version and checksum, by a workflow
+# step and by `just setup`, which no ecosystem models. Those stay a human decision.
 #
 # THE PREFIX IS LOAD-BEARING, not cosmetic. Merges here are squashes, so the pull request
 # title becomes the commit message on main, and `pr-title` lints it with `cog verify`.

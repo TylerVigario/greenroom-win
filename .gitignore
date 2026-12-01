@@ -6,3 +6,6 @@ desktop.ini
 
 # What `just package` writes
 out/
+
+# Tools `just setup` downloads for the hooks
+.tools/

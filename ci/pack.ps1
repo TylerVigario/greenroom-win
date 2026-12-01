@@ -47,7 +47,7 @@ Set-Location (Split-Path $PSScriptRoot -Parent)
 $toolchain = Import-PowerShellDataFile ./ci/toolchain.psd1
 $psrg = $toolchain.Modules['Microsoft.PowerShell.PSResourceGet']
 if (-not (Get-Module -ListAvailable Microsoft.PowerShell.PSResourceGet | Where-Object Version -eq ([version]$psrg))) {
-    throw "Microsoft.PowerShell.PSResourceGet $psrg is not installed: Install-Module Microsoft.PowerShell.PSResourceGet -RequiredVersion $psrg -Scope CurrentUser"
+    throw "Microsoft.PowerShell.PSResourceGet $psrg is not installed. just setup, or: Install-Module Microsoft.PowerShell.PSResourceGet -RequiredVersion $psrg -Scope CurrentUser"
 }
 Import-Module Microsoft.PowerShell.PSResourceGet -RequiredVersion $psrg -Force
 

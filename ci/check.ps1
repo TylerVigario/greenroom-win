@@ -203,15 +203,15 @@ function Test-JsonFile {
 # a green tree can turn red with no commit in between. Provisioning belongs to whoever
 # owns the machine -- CI does it in a named step, a person does it once.
 #
-# The version is exact, from ci/toolchain.psd1, the file CI installs from: a newer analyzer
-# or test runner on one machine is a different gate from the one CI runs.
+# The version is exact, from ci/toolchain.psd1, the file CI and `just setup` install from:
+# a newer analyzer or test runner on one machine is a different gate from the one CI runs.
 $toolchain = Import-PowerShellDataFile ./ci/toolchain.psd1
 function Assert-CheckModule {
     param([string]$Name)
     $version = [version]$toolchain.Modules[$Name]
     if (Get-Module -ListAvailable $Name | Where-Object Version -eq $version) { return }
     Write-Host "   $Name $version is not installed" -ForegroundColor Red
-    Write-Host "     Install-Module $Name -RequiredVersion $version -Scope CurrentUser -SkipPublisherCheck"
+    Write-Host "     just setup    # or: Install-Module $Name -RequiredVersion $version -Scope CurrentUser -SkipPublisherCheck"
     Failed $Name
 }
 
