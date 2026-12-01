@@ -56,6 +56,7 @@ jobs:
         with:
           # cog verify reads one string and cog.toml. No history needed.
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Install cocogitto
         run: |
@@ -91,6 +92,7 @@ jobs:
         with:
           # cog check walks history, so it needs all of it.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Install cocogitto
         run: |
