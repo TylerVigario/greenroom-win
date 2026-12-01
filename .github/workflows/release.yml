@@ -7,11 +7,12 @@ name: Release
 # lands on main directly, as one commit produced from commits that already passed the
 # gate.
 #
-# FOUR JOBS, each holding only what it needs:
+# FIVE JOBS, each holding only what it needs:
 #   build    runs everything the tree depends on: the gate, cocogitto, the bump, the
 #            version commit GitHub constructs, the pack. Holds the App token; cannot sign.
 #   sign     attests the package. Holds the signing identity; runs nothing from the tree.
 #   publish  re-reads main, publishes to the gallery, records the release.
+#   finish   completes a release a failed run left published and tagged but not on main.
 #   cleanup  deletes the temporary branch the version commit was built on.
 #
 # THE GALLERY IS THE PRODUCT. Everything before it is bookkeeping: what an operator
@@ -123,6 +124,8 @@ jobs:
     permissions:
       contents: read
     outputs:
+      mode: ${{ steps.half-done.outputs.mode }}
+      tag: ${{ steps.half-done.outputs.tag }}
       next: ${{ steps.plan.outputs.next }}
       base: ${{ steps.gate.outputs.sha }}
       commit: ${{ steps.construct.outputs.sha }}
@@ -244,7 +247,26 @@ jobs:
           }
           Write-Output "all $($required.Count) required checks are green"
 
+      # A RELEASE LEFT HALF-DONE IS FINISHED, NEVER INFERRED. Publishing comes first, so a run
+      # that fails after it leaves a version published, tagged and released, with main a
+      # commit short of it. A version tag that main does not contain is that state, and the
+      # `finish` job completes it once it has checked that the tag names the release's own
+      # commit. No new release is built on top of it.
+      - name: Look for a half-done release
+        id: half-done
+        run: |
+          set -euo pipefail
+          latest=$(git tag --list 'v*' --sort=-v:refname | sed -n 1p)
+          if [ -n "$latest" ] && ! git merge-base --is-ancestor "$latest^{commit}" HEAD; then
+            echo "::warning::$latest is not on main: finishing that release instead of building a new one"
+            echo "mode=finish" >> "$GITHUB_OUTPUT"
+            echo "tag=$latest" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Install cocogitto
+        if: steps.half-done.outputs.mode == 'release'
         run: |
           set -euo pipefail
           url="https://github.com/cocogitto/cocogitto/releases/download/${COG_VERSION}/cocogitto-${COG_VERSION}-x86_64-unknown-linux-musl.tar.gz"
@@ -260,6 +282,7 @@ jobs:
       # The bump commit made here never leaves the runner -- GitHub constructs the one that is
       # recorded -- but cog needs an identity to make it, and the App's is the true one.
       - name: Identify as the release App
+        if: steps.half-done.outputs.mode == 'release'
         env:
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
         run: |
@@ -276,6 +299,7 @@ jobs:
       # instead, for the two decisions no commit carries: a change that landed under the
       # wrong type, and leaving 0.x, which is `major` (see cog.toml).
       - name: Pre-flight
+        if: steps.half-done.outputs.mode == 'release'
         id: plan
         env:
           BUMP: ${{ inputs.bump }}
@@ -303,6 +327,7 @@ jobs:
       # which a bare ref cannot. Keeping the tag where it was put is not the tag type's
       # job -- the tag ruleset's `update` rule refuses any move of an existing tag.
       - name: Build the release
+        if: steps.half-done.outputs.mode == 'release'
         env:
           BUMP: ${{ inputs.bump }}
         run: |
@@ -320,6 +345,7 @@ jobs:
       # tag on HEAD, so it runs here, and the result is folded into the bump commit before
       # GitHub is asked to construct it. Nothing leaves the runner, so this runs on a dry run.
       - name: Regenerate the changelog
+        if: steps.half-done.outputs.mode == 'release'
         env:
           TAG: ${{ steps.plan.outputs.next }}
         run: |
@@ -334,6 +360,7 @@ jobs:
       # the Release page and CHANGELOG.md cannot drift apart. They travel to the publish job
       # with the package.
       - name: Cut the release notes
+        if: steps.half-done.outputs.mode == 'release'
         env:
           TAG: ${{ steps.plan.outputs.next }}
         run: |
@@ -354,7 +381,7 @@ jobs:
       # published. A dry run writes nothing, so it stops before this.
       - name: Have GitHub construct the version commit
         id: construct
-        if: env.DRY_RUN != 'true'
+        if: steps.half-done.outputs.mode == 'release' && env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           BASE: ${{ steps.gate.outputs.sha }}
@@ -403,6 +430,7 @@ jobs:
       # tree names. The steps that pack and publish import that version explicitly, because
       # a new pwsh process otherwise loads the newest one present.
       - name: Ensure PSResourceGet
+        if: steps.half-done.outputs.mode == 'release'
         shell: pwsh
         run: |
           $version = (Import-PowerShellDataFile ./ci/toolchain.psd1).Modules['Microsoft.PowerShell.PSResourceGet']
@@ -424,6 +452,7 @@ jobs:
       # built, so the package, the tag and the attestation all describe the same source. A
       # dry run packs too, which proves the step; it attests and publishes nothing.
       - name: Pack the module
+        if: steps.half-done.outputs.mode == 'release'
         id: pack
         shell: pwsh
         run: |
@@ -431,7 +460,7 @@ jobs:
           "name=$((Get-ChildItem "$env:RUNNER_TEMP/release" -Filter *.nupkg).Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Hand the package to the signing job
-        if: env.DRY_RUN != 'true'
+        if: steps.half-done.outputs.mode == 'release' && env.DRY_RUN != 'true'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: release
@@ -440,7 +469,7 @@ jobs:
           retention-days: 7
 
       - name: Summary
-        if: env.DRY_RUN == 'true'
+        if: steps.half-done.outputs.mode == 'release' && env.DRY_RUN == 'true'
         env:
           NEXT: ${{ steps.plan.outputs.next }}
           SHA256: ${{ steps.pack.outputs.sha256 }}
@@ -457,7 +486,7 @@ jobs:
   # the file the build hashed, and attests it.
   sign:
     needs: build
-    if: inputs.dry-run == false
+    if: needs.build.outputs.mode == 'release' && inputs.dry-run == false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The attestation is signed with this run's OIDC identity and stored on the repository;
@@ -511,7 +540,7 @@ jobs:
 
   publish:
     needs: [build, sign]
-    if: inputs.dry-run == false
+    if: needs.build.outputs.mode == 'release' && inputs.dry-run == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The App secrets and the gallery key live on the `release` environment -- a job must
@@ -618,17 +647,13 @@ jobs:
           Publish-PSResource -NupkgPath $env:NUPKG -Repository PSGallery -ApiKey $env:PSGALLERY_API_KEY -ErrorAction Stop
           Write-Host "published $(Split-Path $env:NUPKG -Leaf) to PSGallery"
 
-      # RECORD WHAT WAS PUBLISHED: the tag first, then main.
+      # RECORD WHAT WAS PUBLISHED: the tag, then the GitHub Release, then main, so that a
+      # failure part-way leaves a state the `finish` job can complete or a person can read.
       #
       # The tag goes on the commit GitHub constructed -- the exact bits the gallery now
       # carries -- before main is touched, so whatever happens next, the version names what
       # shipped. An annotated tag object, tagged by the App, then its ref.
-      #
-      # Then main is moved to that commit, never forced. If main moved since the green check,
-      # this is refused: the release is published and tagged, and only main lacks the bump,
-      # which is landed by hand. That failure is loud and recoverable; a forced move would
-      # silently drop whatever landed in between.
-      - name: Record the release
+      - name: Tag the release
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           TAG: ${{ needs.build.outputs.next }}
@@ -644,13 +669,8 @@ jobs:
             | gh api "$repo/git/tags" --input - --jq .sha)
           gh api "$repo/git/refs" -f ref="refs/tags/$TAG" -f sha="$object" --silent
           echo "tagged $TAG -> $COMMIT"
-          if ! gh api -X PATCH "$repo/git/refs/heads/main" -f sha="$COMMIT" -F force=false --silent; then
-            echo "::error::$TAG is published and tagged at $COMMIT, but main could not be moved to it -- main has moved since the green check. Land the bump on main by hand."
-            exit 1
-          fi
-          echo "main -> $COMMIT"
 
-      # Last, once the tag exists on the server. The notes ARE the new release's section of
+      # Once the tag exists on the server. The notes ARE the new release's section of
       # CHANGELOG.md, cut from the file this run regenerated -- the file in the tree GitHub was
       # checked to have built, byte for byte -- so the Release page and CHANGELOG.md cannot
       # drift apart. Rendering them again with `cog changelog --at` would bring back both
@@ -674,6 +694,24 @@ jobs:
           gh release upload "$TAG" "$NUPKG" "$NUPKG.sigstore.json"
           gh release edit "$TAG" --draft=false
 
+      # Last: main moves to the version commit by fast-forward, never forced. If the move
+      # fails while main is still at the version commit's parent, the next run finishes it.
+      # If main moved in the moments since it was read, the move is refused and so is
+      # finishing, and the bump is landed by hand. A forced move would silently drop whatever
+      # landed in between.
+      - name: Move main to the version commit
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TAG: ${{ needs.build.outputs.next }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          set -euo pipefail
+          if ! gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f sha="$COMMIT" -F force=false --silent; then
+            echo "::error::$TAG is published, tagged and released at $COMMIT, but main could not be moved to it. If main is still at its parent, dispatch again to finish it; if main has moved on, land the bump by hand."
+            exit 1
+          fi
+          echo "main -> $COMMIT"
+
       - name: Summary
         env:
           NEXT: ${{ needs.build.outputs.next }}
@@ -695,6 +733,72 @@ jobs:
             echo
             echo "PSGallery takes a few minutes to index a new version before it can be installed."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # FINISH A HALF-DONE RELEASE, onto the release's own commit and nowhere else. Moving main
+  # here goes through the App's exemption, past everything that reviews a change, so the
+  # tag is not taken at its word: anything that can write the repository's contents could
+  # make one. The commit must be GitHub-constructed and signed, authored by the App, the
+  # direct child of main, changing only CHANGELOG.md and the manifest, with the manifest's
+  # version the tag's; and the tag must have a published Release the App made.
+  finish:
+    needs: build
+    if: needs.build.outputs.mode == 'finish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - name: Mint an App token
+        id: app
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+          ref: main
+
+      - name: Check the tag names the release's own commit
+        id: check
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          commit=$(git rev-parse "$TAG^{commit}")
+          main=$(git rev-parse HEAD)
+          fail() { echo "::error::$TAG at $commit is not a release this workflow can finish: $1. Land it by hand."; exit 1; }
+
+          [ "$(git rev-parse "$commit^")" = "$main" ] || fail "its parent is not main ($main)"
+          [ "$(gh api "$repo/commits/$commit" --jq .commit.verification.verified)" = "true" ] || fail "its signature does not verify"
+          [ "$(gh api "$repo/commits/$commit" --jq .author.login)" = "$APP_SLUG[bot]" ] || fail "it was not authored by $APP_SLUG[bot]"
+          changed=$(git diff --name-only "$main" "$commit" | sort | tr '\n' ' ')
+          [ "$changed" = "CHANGELOG.md Greenroom/Greenroom.psd1 " ] || fail "it changes more than the changelog and the manifest ($changed)"
+          version=$(git show "$commit:Greenroom/Greenroom.psd1" | sed -n "s/^ModuleVersion = '\(.*\)'.*/\1/p")
+          [ "$version" = "${TAG#v}" ] || fail "the manifest says $version"
+          release=$(gh api "$repo/releases/tags/$TAG" --jq '[.draft, .author.login] | @tsv' 2>/dev/null || true)
+          [ "$release" = "$(printf 'false\t%s' "$APP_SLUG[bot]")" ] || fail "it has no published Release made by $APP_SLUG[bot]"
+          echo "$TAG at $commit is the release's own commit"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Move main to it
+        if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          COMMIT: ${{ steps.check.outputs.commit }}
+        run: |
+          set -euo pipefail
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f sha="$COMMIT" -F force=false --silent
+          echo "main -> $COMMIT, finishing $TAG" | tee -a "$GITHUB_STEP_SUMMARY"
 
   cleanup:
     needs: [build, sign, publish]

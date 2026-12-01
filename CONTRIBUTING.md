@@ -154,8 +154,10 @@ Releases are automated and run from `main` only, publication first and the recor
 updates the changelog, and commits and tags on the runner. GitHub then constructs and
 signs that same commit through its API, proven identical to the runner's before anything
 ships. The module is published to the PowerShell Gallery; only then is that commit tagged,
-`main` moved to it, and the GitHub Release created. A publish that fails leaves nothing
-recorded.
+the GitHub Release created, and `main` moved to it. A publish that fails leaves nothing
+recorded. A run that fails after publishing is finished by the next run, once it has
+checked that the tag names the release's own commit and that `main` is still that commit's
+parent; if `main` has moved on, the bump is landed by hand.
 
 A release is dispatched with `bump` (`auto` lets the commits decide; `patch`, `minor` or
 `major` names the step) and `dry-run`. Before 1.0 a breaking change moves the minor, so
