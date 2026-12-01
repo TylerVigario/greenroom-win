@@ -70,8 +70,9 @@ each merge sends the others back to update and re-run.
 
 **`code_scanning` gates on CodeQL, and CodeQL has to keep answering.** A pull
 request cannot merge while CodeQL reports an alert at `error`, or a security alert
-at `high` or above — an alert anybody may leave open becomes one nothing merges
-past. It also cannot merge while CodeQL's analysis is still running, or if CodeQL
+at `medium` or above — an alert anybody may leave open becomes one nothing merges
+past. Medium is where CodeQL rates a script injection in a workflow, so a gate at `high`
+would merge one; CodeQL runs its extended query suite, which is the one that finds them. It also cannot merge while CodeQL's analysis is still running, or if CodeQL
 is not configured on the repository at all: switching off code scanning's default
 setup wedges every pull request, loudly, until this rule is relaxed. The tool name
 must match what CodeQL reports as, which is `CodeQL`.

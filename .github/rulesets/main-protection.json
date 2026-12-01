@@ -52,7 +52,7 @@
           {
             "tool": "CodeQL",
             "alerts_threshold": "errors",
-            "security_alerts_threshold": "high_or_higher"
+            "security_alerts_threshold": "medium_or_higher"
           }
         ]
       }
