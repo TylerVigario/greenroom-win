@@ -160,11 +160,11 @@ jobs:
       # the most important precondition -- the code works -- was never asked. `ref: main`
       # plus branch protection was taken as proof, and it is not:
       #
-      #   * `strict_required_status_checks_policy` is FALSE, so a branch need not be up to
-      #     date with main before merging. Two pull requests can each pass on their own and
-      #     the COMBINATION on main is never tested before it lands.
-      #   * CI does run on push to main, which catches that -- but nothing consulted the
-      #     result, so a red main released exactly as happily as a green one.
+      #   * a branch is tested up to date with main before it merges, but a commit on main
+      #     can still go red afterwards -- a runner image changes, a dependency moves -- and
+      #     CI's run on the push to main is the only record of it.
+      #   * nothing else consults that run, so without this step a red main would release
+      #     exactly as happily as a green one.
       #   * the release App bypasses the ruleset, so "everything on main passed checks" is
       #     not literally true.
       #
