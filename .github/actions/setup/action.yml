@@ -30,7 +30,12 @@ runs:
   using: composite
   steps:
     # An exact version of just, not the latest: what a job downloads is what was reviewed.
-    - uses: extractions/setup-just@v4.0.0
+    #
+    # By commit, not by tag, unlike the workflows: CodeQL does not read the lockfile, and
+    # reports a third-party action named by tag as unpinned. gh actions-lock records an
+    # action a same-repository action names by commit under that commit, so the lockfile
+    # still holds it.
+    - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
       with:
         just-version: '1.59.0'
 
