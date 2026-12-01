@@ -67,9 +67,9 @@ name: Release
 #      Scope it to Push for the Greenroom package only; PSGallery keys can be scoped per
 #      package and given an expiry, and a key that can push anything is a key that can
 #      replace anything you own.
-#   4. The App added to `bypass_actors` in .github/rulesets/main-protection.json BY ITS APP
-#      ID, and the ruleset then re-applied — that payload is source of truth, not applied
-#      state, so editing it changes nothing until:
+#   4. The App added to `bypass_actors` in .github/rulesets/main-protection.json and
+#      version-tag-protection.json BY ITS APP ID, and each ruleset then re-applied — the
+#      payloads are source of truth, not applied state, so editing one changes nothing until:
 #        gh api repos/<org>/<repo>/rulesets/<id> --method PUT --input .github/rulesets/main-protection.json
 #      Re-apply only after the App is installed: GitHub rejects a bypass actor it cannot
 #      resolve, and the whole PUT fails with a 422.

@@ -1,12 +1,13 @@
 # Rulesets
 
-Three payloads, one per ruleset applied to this repository:
+Four payloads, one per ruleset applied to this repository:
 
 | File | Ruleset | Target |
 |---|---|---|
 | `main-protection.json` | **`main-protection`** | branch — the default branch |
 | `main-history-protection.json` | **`main-history-protection`** | branch — the default branch |
 | `tag-protection.json` | **`tag-protection`** | tag — `~ALL` |
+| `version-tag-protection.json` | **`version-tag-protection`** | tag — `v*` |
 
 They are committed because a ruleset is applied state that lives only on GitHub:
 it vanishes silently on repository recreate, rename or fork, and nothing in a
@@ -117,3 +118,12 @@ One version number naming two different sets of bits is the failure this prevent
 and it matters most where something downstream builds from a tag — here, the
 PowerShell Gallery publish, which is one-way: a published version can be unlisted
 but never deleted.
+
+## `version-tag-protection.json`
+
+`creation` on `v*` tags, with **the release App as its one bypass actor**. `update`
+admits the first push of a name, so without this anyone with write access could create
+`v1.0.0` on any commit, and it would read as a release. With it, a `v` tag exists only
+where the App created one, which is to say only where `release.yml` published and recorded
+a version. The App needs the bypass here for the same reason it is listed in
+`main-protection`: creating the tag is part of recording a release.
