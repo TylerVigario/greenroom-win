@@ -15,6 +15,19 @@ A report that can be acted on says:
 - what an attacker needs to start with, and what they end up with
 - the steps that reproduce it
 
+## What happens next
+
+A report is acknowledged within **7 days**, and you hear what will be done about it within
+**30**. The report and its fix are worked out with you in the private advisory until a
+release carries the fix.
+
+## Where a fix is announced
+
+In a **GitHub security advisory** on this repository, published when the fixed version is,
+naming the versions affected and the version that fixes it. The fixed version's release
+notes, on its [GitHub Release](https://github.com/TylerVigario/greenroom-win/releases) and in
+the PowerShell Gallery, point to the advisory.
+
 ## Supported versions
 
 **The latest release only.** greenroom is in initial development (`0.x`): a fix ships as
