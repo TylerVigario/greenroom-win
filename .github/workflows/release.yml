@@ -74,11 +74,10 @@ name: Release
 #      Re-apply only after the App is installed: GitHub rejects a bypass actor it cannot
 #      resolve, and the whole PUT fails with a 422.
 #
-# Dry-run first. `dry-run: true` exercises the token mint, the checkout, `cog check`, the
-# version derivation, the bump on the runner, and GitHub constructing and signing the
-# version commit on a temporary branch, which it then deletes. It publishes nothing and
-# records nothing, so it needs neither the bypass nor the re-apply — it proves everything
-# except the two steps that cannot be rehearsed.
+# Dry-run first. `dry-run: true` mints the token, checks out, runs the green-commit gate and
+# `cog check`, decides the version, builds the bump and the changelog on the runner, packs
+# the module, and previews the release notes in the run summary. It writes nothing: no
+# branch, no commit, no attestation, no publish, no tag.
 
 on:
   workflow_dispatch:
@@ -99,6 +98,7 @@ permissions:
   contents: read   # the App token does the writing, not GITHUB_TOKEN
 
 env:
+  DRY_RUN: ${{ inputs.dry-run }}
   # The version names a release asset, and cocogitto's releases are not immutable, so
   # the file behind a version can be replaced. The checksum names the bytes: a download
   # that does not match stops the step before cog runs. Bump both together -- the
@@ -330,10 +330,10 @@ jobs:
       # Checked BEFORE anything is published, because afterwards it is too late to care:
       # the tree GitHub built must be the tree the runner built, id for id, and the commit
       # must carry a valid signature. Either failing stops the release with nothing
-      # published. Runs on a dry run too -- nothing it creates is referenced by main or by
-      # a tag, and the branch is deleted.
+      # published. A dry run writes nothing, so it stops before this.
       - name: Have GitHub construct the version commit
         id: construct
+        if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           BASE: ${{ steps.gate.outputs.sha }}
@@ -514,16 +514,23 @@ jobs:
         run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" --silent
 
       - name: Summary
+        env:
+          NEXT: ${{ steps.plan.outputs.next }}
+          BASE: ${{ steps.gate.outputs.sha }}
+          COMMIT: ${{ steps.construct.outputs.sha }}
+          SHA256: ${{ steps.pack.outputs.sha256 }}
         run: |
           {
-            echo "### ${{ steps.plan.outputs.next }}"
+            echo "### $NEXT"
             echo
-            if [ "${{ inputs.dry-run }}" = "true" ]; then
-              echo "Dry run — GitHub constructed and signed \`${{ steps.construct.outputs.sha }}\` on a temporary branch, since deleted, and the module packed. Nothing was attested, published or recorded."
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "Dry run: the version decided, the bump and changelog built on the runner and the module packed (sha256 \`$SHA256\`). Nothing was written: no branch, commit, attestation, publish or tag."
+              echo
+              awk -v h="## [$NEXT]" 'index($0, h) == 1 { on = 1 } on && $0 == "- - -" { exit } on' CHANGELOG.md
             else
               echo "Released. The tag, the changelog and ModuleVersion moved together."
-              echo "From commit \`${{ steps.gate.outputs.sha }}\`, verified green before anything was created, and recorded as \`${{ steps.construct.outputs.sha }}\`, which GitHub constructed and signed."
-              echo "Package sha256 \`${{ steps.pack.outputs.sha256 }}\` — attested, published to the gallery and attached to the release."
+              echo "From commit \`$BASE\`, verified green before anything was created, and recorded as \`$COMMIT\`, which GitHub constructed and signed."
+              echo "Package sha256 \`$SHA256\` — attested, published to the gallery and attached to the release."
               echo
               echo '```powershell'
               echo "Update-PSResource Greenroom     # or Install-PSResource Greenroom -TrustRepository"
