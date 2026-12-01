@@ -14,10 +14,10 @@ name: Release
 # WHY THIS NEEDS A GITHUB APP.
 #
 # main refuses direct writes, and a release moves it to the version commit, so something
-# has to be allowed through. The App is a bypass
-# actor on the ruleset, and the exemption is deliberately narrow in what it is used for:
-# one commit containing only CHANGELOG.md and the manifest. Nothing else in this
-# repository uses the App, and no other workflow reads its secrets.
+# has to be allowed through. The App is the bypass actor on main-protection, and the
+# exemption is deliberately narrow in what it is used for: one commit containing only
+# CHANGELOG.md and the manifest. Nothing else in this repository uses the App, and no
+# other workflow reads its secrets.
 #
 # The honest cost, stated because it is real: a ruleset bypass belongs to the ACTOR, not
 # to this workflow. Any workflow that can mint this App's token can push to main
@@ -34,11 +34,10 @@ name: Release
 # from then on a reviewer on this environment is what stands between their dispatch and the
 # secrets.
 #
-# What that does NOT contain: the bypass is `always`, which GitHub applies to every rule in
-# the ruleset rather than only the pull-request one — so the App could in principle also
-# force-push or delete main, not merely skip review. Splitting main-protection into two
-# rulesets (PR + checks with the bypass, integrity rules without) would scope that down.
-# Judged not worth the second apply step for a solo repository; revisit if that changes.
+# What it does not reach: the bypass is `always`, which GitHub applies to every rule in its
+# ruleset, so the rules no write may break -- deletion, a forced move, a merge commit --
+# are in main-history-protection, which lists no bypass actor. The App can fast-forward
+# main to the version commit and nothing more.
 #
 # WHY NOT A PAT: a PAT is a person's credential with that person's reach, it expires, and
 # it does not survive them. An App installation token is scoped to this repository, lasts
@@ -68,10 +67,10 @@ name: Release
 #      Scope it to Push for the Greenroom package only; PSGallery keys can be scoped per
 #      package and given an expiry, and a key that can push anything is a key that can
 #      replace anything you own.
-#   4. The App added to `bypass_actors` in .github/rulesets/main.json BY ITS APP ID, and
-#      the ruleset then re-applied — that payload is source of truth, not applied state,
-#      so editing it changes nothing until:
-#        gh api repos/<org>/<repo>/rulesets/<id> --method PUT --input .github/rulesets/main.json
+#   4. The App added to `bypass_actors` in .github/rulesets/main-protection.json BY ITS APP
+#      ID, and the ruleset then re-applied — that payload is source of truth, not applied
+#      state, so editing it changes nothing until:
+#        gh api repos/<org>/<repo>/rulesets/<id> --method PUT --input .github/rulesets/main-protection.json
 #      Re-apply only after the App is installed: GitHub rejects a bypass actor it cannot
 #      resolve, and the whole PUT fails with a 422.
 #
@@ -183,7 +182,7 @@ jobs:
           Write-Output "releasing $sha"
           "sha=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-          $payload  = Get-Content .github/rulesets/main.json -Raw | ConvertFrom-Json
+          $payload  = Get-Content .github/rulesets/main-protection.json -Raw | ConvertFrom-Json
           # `.context` on that array is PowerShell MEMBER ENUMERATION: it returns the
           # property from every element, so this yields the seven context strings rather
           # than $null. Verified against the real payload -- 7 values, no empties.
