@@ -58,6 +58,11 @@ absent from the payload.
 **Apply only after every context has reported at least once.** A context that has
 never run cannot be distinguished from one that is pending.
 
+**`strict_required_status_checks_policy` is on.** A pull request must be up to date
+with `main` before it merges, so the combination of two changes is tested before it lands
+rather than after. With one pull request open at a time this costs nothing; with several,
+each merge sends the others back to update and re-run.
+
 **`code_scanning` gates on CodeQL, and CodeQL has to keep answering.** A pull
 request cannot merge while CodeQL reports an alert at `error`, or a security alert
 at `high` or above — an alert anybody may leave open becomes one nothing merges
