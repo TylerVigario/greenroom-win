@@ -1,11 +1,12 @@
 # Rulesets
 
-Two payloads, one per ruleset applied to this repository:
+Three payloads, one per ruleset applied to this repository:
 
 | File | Ruleset | Target |
 |---|---|---|
-| `main.json` | **`main-protection`** | branch — the default branch |
-| `tag.json` | **`tag-protection`** | tag — `~ALL` |
+| `main-protection.json` | **`main-protection`** | branch — the default branch |
+| `main-history-protection.json` | **`main-history-protection`** | branch — the default branch |
+| `tag-protection.json` | **`tag-protection`** | tag — `~ALL` |
 
 They are committed because a ruleset is applied state that lives only on GitHub:
 it vanishes silently on repository recreate, rename or fork, and nothing in a
@@ -13,18 +14,19 @@ clone reveals it is gone. `tag-protection` spent time enforced with no committed
 payload — active on the server, invisible here, and impossible to verify from a
 checkout, which is the same hole in the other direction.
 
-**The file is the source of truth. Apply it; do not hand-configure.** `main.json`
-spent several commits describing protection that had been set by hand and never
-matched it, which is the failure these exist to prevent. For the same reason a
-payload records what is *applied*, not what would be better: change the file and
-apply it, in that order, or the two disagree again.
+**The file is the source of truth. Apply it; do not hand-configure.** A payload
+describing protection that was set by hand and never matched it is the failure these
+exist to prevent. For the same reason a payload records what is *applied*, not what
+would be better: change the file and apply it, in that order, or the two disagree.
+`main-protection.json` writes out every parameter of its `pull_request` rule, those at
+their defaults included, so a read-back can be compared with it whole.
 
 ```bash
 # create
-gh api repos/<org>/<repo>/rulesets --method POST --input .github/rulesets/main.json
+gh api repos/<org>/<repo>/rulesets --method POST --input .github/rulesets/main-protection.json
 
 # update an existing one
-gh api repos/<org>/<repo>/rulesets/<id> --method PUT --input .github/rulesets/main.json
+gh api repos/<org>/<repo>/rulesets/<id> --method PUT --input .github/rulesets/main-protection.json
 
 # list what is applied, to check either file against reality
 gh api repos/<org>/<repo>/rulesets --jq '.[] | .id, .name, .target'
@@ -75,11 +77,13 @@ placeholder `actor_id` — `0`, say — makes the whole payload un-appliable rat
 merely inert.
 
 **`bypass_mode: always` bypasses every rule in the ruleset, not just the
-pull-request one** — so the App could in principle force-push or delete `main`, not
-merely skip review. Scoping that down means splitting this into two rulesets, one
-carrying the PR and status-check rules with the bypass and one carrying the
-integrity rules without. Considered and declined for a single-owner repository;
-revisit if more actors ever hold a bypass.
+pull-request one**, which is why the default branch has two. `main-protection` carries
+the pull-request, status-check and code-scanning rules, with the App's bypass.
+`main-history-protection` carries the rules no write may break, `deletion`,
+`non_fast_forward` and `required_linear_history`, and lists no bypass actor, so the App
+can skip review but cannot force-push or delete `main`. Rulesets compose: every write
+answers to both, the release's included, and a release moves `main` by a fast-forward
+to a commit GitHub constructed, which the history rules admit.
 
 The exemption belongs to the **actor**, not to `release.yml`: anything that can
 mint the App's token can push to `main` unreviewed. That is why
@@ -91,7 +95,7 @@ holds write access.
 To push by hand instead, set `enforcement` to `disabled` first — a deliberate,
 visible act rather than a standing exemption.
 
-## `tag.json`
+## `tag-protection.json`
 
 `deletion` + `non_fast_forward` + `update` on every tag, with **no bypass actors** —
 the release App is exempt from `main-protection` only. It does not need an
