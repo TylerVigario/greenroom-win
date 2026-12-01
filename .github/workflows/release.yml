@@ -123,7 +123,7 @@ jobs:
     steps:
       - name: Mint an App token
         id: app
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@v3.4.0
         with:
           # `client-id`, not `app-id`: the action carries deprecationMessage
           # "Use 'client-id' instead" on the latter. They are DIFFERENT VALUES --
@@ -136,7 +136,7 @@ jobs:
           # explicit at the point of use and survives someone widening the App later.
           permission-contents: write
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           # Full history: cog derives the next version from the commits since the last tag
           # and generates the changelog from the same range.
@@ -411,7 +411,7 @@ jobs:
       # attests them again: two attestations for one file, from two runs, both true.
       - name: Attest the package
         if: ${{ !inputs.dry-run }}
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        uses: actions/attest-build-provenance@v4.2.2
         with:
           subject-path: ${{ steps.pack.outputs.nupkg }}
 

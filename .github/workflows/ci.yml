@@ -1,9 +1,9 @@
 name: CI
 
-# Does the tree hold up. Seven jobs, one per thing that can fail for its own reason -- the
+# Does the tree hold up. Eight jobs, one per thing that can fail for its own reason -- the
 # module's contract, its syntax, the payloads it ships, its static analysis, its behaviour
-# on each PowerShell edition (pwsh 7 and in-box Windows PowerShell 5.1), and the package a
-# release would publish.
+# on each PowerShell edition (pwsh 7 and in-box Windows PowerShell 5.1), the package a
+# release would publish, and the actions lockfile.
 #
 # ONE JOB PER CHECK, not per phase-group. A job reports a single status when it ends, so
 # grouping a fast check with a slow one holds the fast answer hostage: measured on this
@@ -55,11 +55,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
-      - uses: ./.github/actions/setup
+      - uses: $/.github/actions/setup
       - run: just manifest
         shell: pwsh
 
@@ -70,11 +70,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
-      - uses: ./.github/actions/setup
+      - uses: $/.github/actions/setup
       - run: just parse
         shell: pwsh
 
@@ -85,11 +85,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
-      - uses: ./.github/actions/setup
+      - uses: $/.github/actions/setup
       - run: just json
         shell: pwsh
 
@@ -97,11 +97,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
-      - uses: ./.github/actions/setup
+      - uses: $/.github/actions/setup
         with:
           modules: PSScriptAnalyzer
       - run: just analyze
@@ -120,11 +120,11 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
-      - uses: ./.github/actions/setup
+      - uses: $/.github/actions/setup
         with:
           modules: Pester
       - run: just test
@@ -145,7 +145,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -170,13 +170,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
-      - uses: ./.github/actions/setup
+      - uses: $/.github/actions/setup
         with:
           modules: Microsoft.PowerShell.PSResourceGet
       - name: Pack the module
         shell: pwsh
         run: ./ci/pack.ps1 -OutputDirectory "$env:RUNNER_TEMP/package" -Validate
+
+  # THE ACTIONS LOCKFILE MATCHES THE WORKFLOWS. .github/workflows/actions.lock records the
+  # commit every action reference resolves to, the actions those actions use included, and
+  # is written by `gh actions-lock` in the change that adds or edits a workflow. This
+  # verifies it against the workflows and against upstream, and names what is missing,
+  # where a run the lockfile policy refuses names nothing.
+  actions-lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: github/gh-actions-lock@verify/v0.5.1
+        with:
+          version: v0.5.1

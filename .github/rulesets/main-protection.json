@@ -42,6 +42,7 @@
           { "context": "test-core", "integration_id": 15368 },
           { "context": "test-desktop", "integration_id": 15368 },
           { "context": "package", "integration_id": 15368 },
+          { "context": "actions-lock", "integration_id": 15368 },
           { "context": "pr-title", "integration_id": 15368 }
         ]
       }
