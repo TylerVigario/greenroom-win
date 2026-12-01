@@ -1,0 +1,21 @@
+{
+  "name": "version-tag-protection",
+  "target": "tag",
+  "enforcement": "active",
+  "bypass_actors": [
+    {
+      "actor_id": 5068384,
+      "actor_type": "Integration",
+      "bypass_mode": "always"
+    }
+  ],
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/tags/v*", "refs/tags/v*/**/*"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    { "type": "creation" }
+  ]
+}
