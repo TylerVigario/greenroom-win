@@ -157,6 +157,10 @@ ships. The module is published to the PowerShell Gallery; only then is that comm
 `main` moved to it, and the GitHub Release created. A publish that fails leaves nothing
 recorded.
 
+A release is dispatched with `bump` (`auto` lets the commits decide; `patch`, `minor` or
+`major` names the step) and `dry-run`. Before 1.0 a breaking change moves the minor, so
+leaving 0.x is `bump: major`.
+
 Do not tag or release by hand. See the header of
 [`.github/workflows/release.yml`](.github/workflows/release.yml) for the setup it depends
 on and why each piece is there.

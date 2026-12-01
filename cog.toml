@@ -11,6 +11,12 @@
 #   cog check                lints history       -- CI runs it on pushes to main
 #   cog bump                 version, changelog, commit, tag, push -- release.yml runs it
 #
+# BEFORE 1.0 A BREAKING CHANGE MOVES THE MINOR. That is cocogitto's own behaviour, not a
+# setting: 7.0.0 treats a breaking change as a major bump only once the major is non-zero
+# (`is_major_bump` in crates/cocogitto/src/conventional/bump.rs), and has no option to
+# change it. Leaving 0.x is a choice no commit carries, so it is made by dispatching the
+# release with `bump: major`, never by a commit typed to steer the tool.
+#
 # NOTHING HERE RESTRICTS TYPES. `feat` and `fix` are the only two the specification gives
 # meaning to, and cocogitto enforces its own set already; adding a list would be a local
 # opinion wearing the standard's clothes.
