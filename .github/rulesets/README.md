@@ -51,6 +51,11 @@ branch wedges with no visible cause. The `json` check asserts every context here
 resolves to a job in a workflow, so a typo fails the pull request that introduced
 it rather than the branch afterwards.
 
+**Each context is pinned to GitHub Actions** (`integration_id` 15368, the Actions app).
+A required context is satisfied by any check or commit status with that name, so without
+the pin anything that can post a status to a commit could post `test-core: success` and
+satisfy it. Pinned, only a check run that GitHub Actions created counts.
+
 **A job that cannot report on a pull request must never be required.** `history`
 in `commit-convention.yml` runs only on pushes, which is why it is deliberately
 absent from the payload.

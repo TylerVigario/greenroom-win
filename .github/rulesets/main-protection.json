@@ -35,13 +35,13 @@
         "do_not_enforce_on_create": false,
         "strict_required_status_checks_policy": true,
         "required_status_checks": [
-          { "context": "manifest" },
-          { "context": "parse" },
-          { "context": "json" },
-          { "context": "analyze" },
-          { "context": "test-core" },
-          { "context": "test-desktop" },
-          { "context": "pr-title" }
+          { "context": "manifest", "integration_id": 15368 },
+          { "context": "parse", "integration_id": 15368 },
+          { "context": "json", "integration_id": 15368 },
+          { "context": "analyze", "integration_id": 15368 },
+          { "context": "test-core", "integration_id": 15368 },
+          { "context": "test-desktop", "integration_id": 15368 },
+          { "context": "pr-title", "integration_id": 15368 }
         ]
       }
     },
