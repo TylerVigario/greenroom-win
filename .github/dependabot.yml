@@ -9,6 +9,10 @@
 # `actions/checkout@<40-hex sha> # v7.0.1`. A tag names whatever it points at today; a
 # commit names one set of bits. Dependabot rewrites the commit and the comment together.
 #
+# A NEW VERSION WAITS A WEEK. `cooldown` holds a release for seven days before Dependabot
+# proposes it, so a compromised release is usually found and pulled before it is taken.
+# GitHub Actions has no separate delay for a major. Security updates are not held.
+#
 # ONLY github-actions. There is no other ecosystem here -- the module is PowerShell, its
 # two check dependencies (Pester, PSScriptAnalyzer) are MinimumVersion floors resolved on
 # the runner rather than pinned artifacts, and cocogitto is fetched as a release binary
@@ -36,6 +40,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: ci
     # One pull request rather than one per action. Three actions moving separately is
@@ -49,6 +55,8 @@ updates:
     directory: /.github/actions/setup
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: ci
     groups:
