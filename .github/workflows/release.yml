@@ -83,16 +83,17 @@ name: Release
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: 'Version to release, or "auto" to derive it from the commits'
+      bump:
+        description: "The step from the last release: auto lets the commits decide; patch, minor or major overrides them"
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
         required: true
-        default: 'auto'
-        type: string
       dry-run:
-        description: 'Work out the version and changelog, change nothing'
-        required: false
-        default: false
+        description: "Decide the version, preview the changelog and run the gate; write nothing"
         type: boolean
+        default: false
+        required: false
 
 permissions:
   contents: read   # the App token does the writing, not GITHUB_TOKEN
@@ -262,18 +263,22 @@ jobs:
       # cog check proves history parses; the dry run proves a version can be derived and
       # that the branch whitelist allows this branch; the tag check catches a re-run of a
       # release that already happened, which would otherwise fail at recording.
+      #
+      # `bump: auto` lets the commit types decide; patch, minor or major names the step
+      # instead, for the two decisions no commit carries: a change that landed under the
+      # wrong type, and leaving 0.x, which is `major` (see cog.toml).
       - name: Pre-flight
         id: plan
         env:
-          VERSION: ${{ inputs.version }}
+          BUMP: ${{ inputs.bump }}
         run: |
           set -euo pipefail
           cog check
-          if [ "$VERSION" = "auto" ]; then
-            next=$(cog bump --auto --dry-run)
-          else
-            next=$(cog bump --version "$VERSION" --dry-run)
-          fi
+          case "$BUMP" in
+            auto)              next=$(cog bump --auto --dry-run) ;;
+            patch|minor|major) next=$(cog bump "--$BUMP" --dry-run) ;;
+            *) echo "::error::unknown bump '$BUMP'"; exit 1 ;;
+          esac
           echo "next=$next" >> "$GITHUB_OUTPUT"
           echo "Next version: $next"
           if git rev-parse -q --verify "refs/tags/$next" >/dev/null; then
@@ -291,13 +296,13 @@ jobs:
       # job -- the tag ruleset's `update` rule refuses any move of an existing tag.
       - name: Build the release
         env:
-          VERSION: ${{ inputs.version }}
+          BUMP: ${{ inputs.bump }}
         run: |
           set -euo pipefail
-          if [ "$VERSION" = "auto" ]; then
+          if [ "$BUMP" = "auto" ]; then
             cog bump --auto --annotated "greenroom-win {{version}}"
           else
-            cog bump --version "$VERSION" --annotated "greenroom-win {{version}}"
+            cog bump "--$BUMP" --annotated "greenroom-win {{version}}"
           fi
 
       # THE CHANGELOG IS REGENERATED, NOT TAKEN FROM THE BUMP. The section cog bump writes links
