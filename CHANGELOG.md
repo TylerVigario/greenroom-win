@@ -10,6 +10,37 @@ verbatim. 0.1.0 at the bottom is hand-written and reads "Initial release." becau
 release has no changes to list — there is nothing it changed from.
 
 - - -
+## [v0.8.1](https://github.com/TylerVigario/greenroom-win/compare/v0.8.0..v0.8.1) - 2026-12-10
+#### Bug Fixes
+- (**launch**) grants reach claude through project settings, not --add-dir (#113) - ([03818ee](https://github.com/TylerVigario/greenroom-win/commit/03818ee383be208725b67a1880a795fbbdf2c299)) - Tyler Vigario, Claude Opus 5.5
+#### Documentation
+- show how to verify a release, and what a pass prints (#134) - ([f3b006b](https://github.com/TylerVigario/greenroom-win/commit/f3b006be557a15882a34734caa461e142647e911)) - Tyler Vigario, Claude Opus 5.5
+- say how soon a security report is answered and where a fix is announced (#119) - ([9f19fbe](https://github.com/TylerVigario/greenroom-win/commit/9f19fbec9f7d456106ae4a31a8c0ff5f73cc082e)) - Tyler Vigario, Claude Opus 5.5
+#### Build system
+- ship LICENSE inside the package (#126) - ([d19a86c](https://github.com/TylerVigario/greenroom-win/commit/d19a86c601b601629970d0cd0d22bdfb59deb1ea)) - Tyler Vigario, Claude Opus 5.5
+- pack the module deterministically, and build the package on every pull request (#125) - ([2ed6f03](https://github.com/TylerVigario/greenroom-win/commit/2ed6f039d362fb841d223a9a20cbcf73c6d9eba1)) - Tyler Vigario, Claude Opus 5.5
+#### Continuous Integration
+- run the offline checks before a push, and hold commit messages to the convention (#135) - ([588930d](https://github.com/TylerVigario/greenroom-win/commit/588930d536332d19b7aab669c098b7b8d9516dc3)) - Tyler Vigario, Claude Opus 5.5
+- finish a release left half-done, onto its own commit only (#133) - ([384c070](https://github.com/TylerVigario/greenroom-win/commit/384c0707d6da5da85841b4d373133d67633134d0)) - Tyler Vigario, Claude Opus 5.5
+- attach the attestation bundle to each release (#132) - ([56cfba3](https://github.com/TylerVigario/greenroom-win/commit/56cfba303fc87fa4acdfcc88c261e2d206185165)) - Tyler Vigario, Claude Opus 5.5
+- build, sign and publish a release in separate jobs (#131) - ([6a4950c](https://github.com/TylerVigario/greenroom-win/commit/6a4950c90a4d701a1f07cd61efa368a7fb965bee)) - Tyler Vigario, Claude Opus 5.5
+- publish a release only while main is still where it was built (#130) - ([f0d9688](https://github.com/TylerVigario/greenroom-win/commit/f0d9688ba4971520fc8640d8a1a7e76a18a3c855)) - Tyler Vigario, Claude Opus 5.5
+- make a release dry run write nothing (#129) - ([3c6ccde](https://github.com/TylerVigario/greenroom-win/commit/3c6ccde6aed16d52ea5a82f9fa5d4ff333a2878e)) - Tyler Vigario, Claude Opus 5.5
+- dispatch a release by the step to take, not a typed version (#128) - ([e6676e9](https://github.com/TylerVigario/greenroom-win/commit/e6676e9c92fcc06beb4681f3d1a11989b78a5191)) - Tyler Vigario, Claude Opus 5.5
+- lock every action to a recorded commit (#127) - ([5899538](https://github.com/TylerVigario/greenroom-win/commit/58995386fa0534476e7194291f175500c2941434)) - Tyler Vigario, Claude Opus 5.5
+- run the checks and the release on exact module versions (#124) - ([11a3b90](https://github.com/TylerVigario/greenroom-win/commit/11a3b90d2b6dc46e1c551fa7d9ee217a0ef179f0)) - Tyler Vigario, Claude Opus 5.5
+- block a merge on a medium code scanning alert, not only a high one (#123) - ([bbc7ae2](https://github.com/TylerVigario/greenroom-win/commit/bbc7ae2b6e28eff77042b995f1db0ec96af07092)) - Tyler Vigario, Claude Opus 5.5
+- count a required check only when GitHub Actions ran it (#122) - ([43159d2](https://github.com/TylerVigario/greenroom-win/commit/43159d2521a8a39beb549a0147c82920b777f33b)) - Tyler Vigario, Claude Opus 5.5
+- require a pull request to be up to date with main before it merges (#121) - ([00cd92d](https://github.com/TylerVigario/greenroom-win/commit/00cd92d42cefaaf7ff177c2a255dccecd8424357)) - Tyler Vigario, Claude Opus 5.5
+- let only the release App create version tags (#120) - ([e260aa1](https://github.com/TylerVigario/greenroom-win/commit/e260aa14e26c98971fc313c60289ac1b6a770ca9)) - Tyler Vigario, Claude Opus 5.5
+- make Dependabot wait a week before proposing a new version (#118) - ([c8dd9ef](https://github.com/TylerVigario/greenroom-win/commit/c8dd9ef4ff1c76119cc047765c2a1ba009e52be3)) - Tyler Vigario, Claude Opus 5.5
+- keep no token in any checkout (#117) - ([7406843](https://github.com/TylerVigario/greenroom-win/commit/7406843a252f5242429ecccded3af2c05027f501)) - Tyler Vigario, Claude Opus 5.5
+- give every workflow job a timeout (#116) - ([c0d3c9c](https://github.com/TylerVigario/greenroom-win/commit/c0d3c9c32002093fb06d0003cc8a19deb6d344e0)) - Tyler Vigario, Claude Opus 5.5
+- keep main's history rules out of the release App's bypass (#115) - ([e5891a0](https://github.com/TylerVigario/greenroom-win/commit/e5891a0185920abc3517445a153588993ab64aef)) - Tyler Vigario, Claude Opus 5.5
+- bump actions/create-github-app-token from 3.3.0 to 3.4.0 in the actions group (#114) - ([3db0068](https://github.com/TylerVigario/greenroom-win/commit/3db006849712afa1787bbcca0019400d76232e88)) - dependabot[bot], dependabot[bot]
+
+- - -
+
 ## [v0.8.0](https://github.com/TylerVigario/greenroom-win/compare/v0.7.3..v0.8.0) - 2026-11-13
 #### Features
 - (**update**) one UAC prompt updates the tasks this shell cannot register (#112) - ([be4ee62](https://github.com/TylerVigario/greenroom-win/commit/be4ee62dd1939c6a9fa33c80334dca5f5a1498b1)) - Tyler Vigario, Claude Opus 5.5
