@@ -12,6 +12,14 @@ and is never linted.
 Both are checked by CI rather than trusted: `pr-title` lints the title exactly as
 `cog verify` would, and the branch cannot merge until every required check reports.
 
+**Set up once with `just setup`.** It installs the modules the checks run, at the exact
+versions in `ci/toolchain.psd1`, and cocogitto into `.tools/`, and points git at
+`.githooks`. From then on a `pre-push` hook runs every required check that needs no
+server (the gate, the 5.1 test phase and the package) before anything leaves the
+machine, and a `commit-msg` hook holds each commit message to the same convention as the
+title. A `fixup!` or `squash!` commit passes, since a rebase folds it into the commit it
+names.
+
 **A change to a workflow carries its lockfile.** `.github/workflows/actions.lock` records
 the commit every action reference resolves to. After adding a workflow or changing any
 `uses:`, run `gh actions-lock` (the `github/gh-actions-lock` extension) and commit the
@@ -96,8 +104,9 @@ Greenroom/
   Assets/                       watchdog, launcher, vbs entry point, settings template
 assets/                         package icon (repository only, not shipped in the module)
 ci/check.ps1                    the gate
-ci/toolchain.psd1               the exact version of every module the checks and release run
+ci/toolchain.psd1               the exact version of each module the checks and release run, and of cog
 ci/pack.ps1                     the package, packed deterministically; run by CI and the release
+ci/setup.ps1, ci/hooks.ps1      `just setup`, and what the git hooks in .githooks run
 ci/set-manifest-version.ps1     release hook: version + that version's release notes
 tests/                          Pester
 docs/                           provisioning, gotchas, troubleshooting

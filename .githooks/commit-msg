@@ -1,0 +1,4 @@
+#!/bin/sh
+# Each commit message held to the convention the pull request title is: `cog verify`.
+# Installed by `just setup`.
+exec pwsh -NoProfile -File ci/hooks.ps1 commit-msg "$1"

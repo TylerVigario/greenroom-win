@@ -1,0 +1,4 @@
+#!/bin/sh
+# The commit stage, before anything leaves this machine: every required check that needs
+# no server, by the commands its CI job runs. Installed by `just setup`.
+exec pwsh -NoProfile -File ci/hooks.ps1 pre-push

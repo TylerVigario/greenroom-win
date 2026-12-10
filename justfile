@@ -11,7 +11,8 @@
 #
 # The gate needs NOTHING but pwsh and the modules ci/toolchain.psd1 names, at those exact
 # versions. It has to stay runnable on a host with no network, which is the situation you
-# are in precisely when something is already broken.
+# are in precisely when something is already broken. `just setup` installs those modules,
+# cocogitto and the git hooks.
 
 set shell := ["pwsh", "-NoLogo", "-NoProfile", "-Command"]
 
@@ -23,6 +24,10 @@ set export := true
 # Show the recipes.
 default:
     @just --list --unsorted
+
+# Install what the checks need, at the versions ci/toolchain.psd1 names, and the git hooks.
+setup:
+    @pwsh -NoProfile -File ./ci/setup.ps1
 
 # Everything CI enforces: manifest, parse, json, static analysis, tests.
 check:
@@ -52,37 +57,20 @@ test:
 package:
     @pwsh -NoProfile -File ./ci/pack.ps1 -OutputDirectory ./out -Validate
 
-# The three below need cocogitto on PATH. `just check` deliberately does not -- the gate
-# stays runnable with nothing but pwsh, and commit tooling is not something you should have
-# to install to find out whether the tree is sound.
-#
-# INSTALL THE VERSION CI PINS, not the newest. COG_VERSION in commit-convention.yml and
-# release.yml is what every reported result was produced by; a local cog of a different
-# version can disagree with the gate about the same history. On Windows:
-#
-#   $v = '7.0.0'   # must equal COG_VERSION in .github/workflows/
-#   curl.exe -fsSL "https://github.com/cocogitto/cocogitto/releases/download/$v/cocogitto-$v-x86_64-pc-windows-msvc.tar.gz" -o cog.tar.gz
-#   tar -xzf cog.tar.gz --strip-components=1 -C "$HOME\.local\bin" x86_64-pc-windows-msvc/cog.exe
-#
-# `curl.exe`, not `curl`: Windows PowerShell 5.1 aliases curl to Invoke-WebRequest, which
-# takes none of those flags, so the bare name fails there and works in pwsh 7 -- the worst
-# split for a line someone pastes. `tar` needs no such care; it is a real binary in both.
-#
-# NOT ON WINGET -- no package exists, and the `cog` search is all false positives, so that
-# is a dead end rather than something to keep looking for. The archive is the project's own
-# release artifact. `cargo install cocogitto` is equally official if a Rust toolchain is
-# already present (winget has one, `Rustlang.Rustup`), but it builds from source and pulls
-# in MSVC build tools for a single binary.
+# The three below use the cocogitto `just setup` installs into .tools/, the version CI pins:
+# a cog of another version can disagree with the gate about the same history. `just check`
+# does not need it -- commit tooling is not something you should have to install to find
+# out whether the tree is sound.
 
 # Lint a subject the way CI lints a pull request title: `just verify "feat: add a thing"`.
 verify subject:
-    @cog verify $env:subject
+    @./.tools/cog verify $env:subject
 
 # Lint the whole history, as the post-merge check does.
 lint:
-    @cog check
+    @./.tools/cog check
 
 # What the next release would be, and what would be in it. Writes nothing, pushes nothing.
 next:
-    @cog bump --auto --dry-run
-    @cog changelog
+    @./.tools/cog bump --auto --dry-run
+    @./.tools/cog changelog
