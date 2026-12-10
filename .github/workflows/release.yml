@@ -7,6 +7,13 @@ name: Release
 # lands on main directly, as one commit produced from commits that already passed the
 # gate.
 #
+# FOUR JOBS, each holding only what it needs:
+#   build    runs everything the tree depends on: the gate, cocogitto, the bump, the
+#            version commit GitHub constructs, the pack. Holds the App token; cannot sign.
+#   sign     attests the package. Holds the signing identity; runs nothing from the tree.
+#   publish  re-reads main, publishes to the gallery, records the release.
+#   cleanup  deletes the temporary branch the version commit was built on.
+#
 # THE GALLERY IS THE PRODUCT. Everything before it is bookkeeping: what an operator
 # actually consumes is `Install-PSResource Greenroom`, so a release that tags but does not
 # publish has not shipped.
@@ -25,8 +32,8 @@ name: Release
 # tree and not what a new workflow reads.
 #
 # That is why the secrets live on the `release` ENVIRONMENT rather than repo-wide, and why
-# this job names it below. The environment is limited to `main`, so a modified release.yml
-# dispatched from a branch cannot reach the secrets at all.
+# only the jobs that need them name it. The environment is limited to `main`, so a modified
+# release.yml dispatched from a branch cannot reach the secrets at all.
 #
 # It carries NO required reviewer, deliberately. While one person maintains the repository,
 # anyone able to start a run on main is that person, so an approval step asks them to
@@ -107,20 +114,21 @@ env:
   COG_SHA256: 'e03938ff2c4c86d71c00c0f3284dbbe95c5ca76fe34a51f33e945c23010d59bb'
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    # The App secrets live on the `release` environment -- a job must name the environment to
-    # read its secrets. The environment restricts deployments to `main`, so a release.yml
-    # dispatched from a branch cannot reach the secrets at all.
+    timeout-minutes: 20
+    # The App token constructs the version commit, so the job names the environment that
+    # holds its key. It has no id-token: the job that runs the tree's code cannot sign.
     environment: release
-    # The attestation is signed with this run's OIDC identity and stored on the repository;
-    # those are the two things the job needs beyond reading. Everything that writes to the
-    # repository itself does so with the App token, not GITHUB_TOKEN.
     permissions:
       contents: read
-      id-token: write
-      attestations: write
+    outputs:
+      next: ${{ steps.plan.outputs.next }}
+      base: ${{ steps.gate.outputs.sha }}
+      commit: ${{ steps.construct.outputs.sha }}
+      branch: ${{ steps.construct.outputs.branch }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+      package: ${{ steps.pack.outputs.name }}
     steps:
       - name: Mint an App token
         id: app
@@ -321,6 +329,19 @@ jobs:
           git commit --amend --no-edit --quiet
           git tag --force --annotate "$TAG" --message "greenroom-win ${TAG#v}" >/dev/null
 
+      # The release notes are this release's section of CHANGELOG.md, cut from the file just
+      # regenerated -- the file in the tree GitHub is checked to build, byte for byte -- so
+      # the Release page and CHANGELOG.md cannot drift apart. They travel to the publish job
+      # with the package.
+      - name: Cut the release notes
+        env:
+          TAG: ${{ steps.plan.outputs.next }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          awk -v h="## [$TAG]" 'index($0, h) == 1 { on = 1 } on && $0 == "- - -" { exit } on' CHANGELOG.md > "$RUNNER_TEMP/release/notes.md"
+          [ -s "$RUNNER_TEMP/release/notes.md" ] || { echo "::error::no $TAG section in CHANGELOG.md"; exit 1; }
+
       # GITHUB BUILDS THE COMMIT THAT GETS RECORDED. A commit pushed from here would arrive
       # unsigned whatever token pushed it; one GitHub constructs through the API, given no
       # author, committer or signature, carries GitHub's signature. createCommitOnBranch
@@ -405,7 +426,57 @@ jobs:
       - name: Pack the module
         id: pack
         shell: pwsh
-        run: ./ci/pack.ps1 -OutputDirectory "$env:RUNNER_TEMP/package"
+        run: |
+          ./ci/pack.ps1 -OutputDirectory "$env:RUNNER_TEMP/release"
+          "name=$((Get-ChildItem "$env:RUNNER_TEMP/release" -Filter *.nupkg).Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Hand the package to the signing job
+        if: env.DRY_RUN != 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Summary
+        if: env.DRY_RUN == 'true'
+        env:
+          NEXT: ${{ steps.plan.outputs.next }}
+          SHA256: ${{ steps.pack.outputs.sha256 }}
+        run: |
+          {
+            echo "### $NEXT"
+            echo
+            echo "Dry run: the version decided, the bump and changelog built on the runner and the module packed (sha256 \`$SHA256\`). Nothing was written: no branch, commit, attestation, publish or tag."
+            echo
+            cat "$RUNNER_TEMP/release/notes.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Signing runs nothing from the tree: it receives the package the build made, checks it is
+  # the file the build hashed, and attests it.
+  sign:
+    needs: build
+    if: inputs.dry-run == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The attestation is signed with this run's OIDC identity and stored on the repository;
+    # those are the two things the job needs beyond reading.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+
+      - name: Check the package is the one built
+        env:
+          SHA256: ${{ needs.build.outputs.sha256 }}
+          PACKAGE: ${{ needs.build.outputs.package }}
+        run: echo "$SHA256  $RUNNER_TEMP/release/$PACKAGE" | sha256sum --check --strict
 
       # PROVENANCE, BEFORE PUBLICATION. The attestation binds the package's digest to this
       # workflow, this commit and this run, signed and entered in a public transparency log.
@@ -415,10 +486,72 @@ jobs:
       # If the publish then fails, a re-run packs the same tree into the same bytes and
       # attests them again: two attestations for one file, from two runs, both true.
       - name: Attest the package
-        if: ${{ !inputs.dry-run }}
         uses: actions/attest-build-provenance@v4.2.2
         with:
-          subject-path: ${{ steps.pack.outputs.nupkg }}
+          subject-path: ${{ runner.temp }}/release/${{ needs.build.outputs.package }}
+
+  publish:
+    needs: [build, sign]
+    if: inputs.dry-run == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The App secrets and the gallery key live on the `release` environment -- a job must
+    # name the environment to read its secrets. The environment restricts deployments to
+    # `main`, so a release.yml dispatched from a branch cannot reach the secrets at all.
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - name: Mint an App token
+        id: app
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          # `client-id`, not `app-id`: the action carries deprecationMessage
+          # "Use 'client-id' instead" on the latter. They are DIFFERENT VALUES --
+          # the App ID is numeric, the Client ID looks like `Iv23li...` -- so this
+          # is not the same secret under a new name.
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          # Narrow the minted token below whatever the App was granted. The App should
+          # hold Contents: Read and write and nothing else, but this makes the scope
+          # explicit at the point of use and survives someone widening the App later.
+          permission-contents: write
+
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+
+      - name: Check the package is the one built
+        env:
+          SHA256: ${{ needs.build.outputs.sha256 }}
+          PACKAGE: ${{ needs.build.outputs.package }}
+        run: echo "$SHA256  $RUNNER_TEMP/release/$PACKAGE" | sha256sum --check --strict
+
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.build.outputs.base }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      # Provisioning is a NAMED STEP rather than something the publish does on its way
+      # past, for the same reason the check jobs declare their modules: a runner image that
+      # stops shipping PSResourceGet should fail HERE, in a step about dependencies.
+      #
+      # The version is the one ci/toolchain.psd1 names, the one the build packed with, not
+      # whatever the runner image ships. The publish step imports that version explicitly,
+      # because a new pwsh process otherwise loads the newest one present.
+      - name: Ensure PSResourceGet
+        shell: pwsh
+        run: |
+          $version = (Import-PowerShellDataFile ./ci/toolchain.psd1).Modules['Microsoft.PowerShell.PSResourceGet']
+          if (Get-Module -ListAvailable Microsoft.PowerShell.PSResourceGet | Where-Object Version -eq ([version]$version)) {
+            Write-Host "PSResourceGet $version`: present"
+          }
+          else {
+            Write-Host "PSResourceGet $version`: installing"
+            Install-Module Microsoft.PowerShell.PSResourceGet -RequiredVersion $version -Scope CurrentUser -Force -AllowClobber
+          }
 
       # THE RELEASE PUBLISHES ONLY WHILE MAIN IS WHERE IT BUILT. The version commit's parent is
       # the commit the build started from, so it can reach main only by fast-forward. A pull
@@ -428,10 +561,9 @@ jobs:
       # moved stops the release before anything is published. Run again, it builds from where
       # main now is.
       - name: Read main again
-        if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          BASE: ${{ steps.gate.outputs.sha }}
+          BASE: ${{ needs.build.outputs.base }}
         run: |
           set -euo pipefail
           now=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
@@ -444,19 +576,19 @@ jobs:
       # and never precedes it: recorded first, a failed publish would leave the repository
       # asserting a release nobody can install.
       #
-      # The package packed above, byte for byte: `-NupkgPath` publishes a file as it is
-      # rather than packing again, and the gallery serves exactly what it stored. A FAILED publish leaves nothing behind -- nothing has been pushed --
-      # and the whole workflow re-runs. A SUCCEEDED one makes a re-run fail here, as the
-      # pre-flight tag check does for the tag.
+      # The package the build job packed, byte for byte, checked against its hash above:
+      # `-NupkgPath` publishes a file as it is rather than packing again, and the gallery
+      # serves exactly what it stored. A FAILED publish leaves nothing behind -- nothing has
+      # been pushed -- and the whole workflow re-runs. A SUCCEEDED one makes a re-run fail
+      # here, as the pre-flight tag check does for the tag.
       #
       # Deliberately not `continue-on-error`: a release whose module never reached the
       # gallery has not shipped, and it should be loud rather than a green tick.
       - name: Publish to the PowerShell Gallery
-        if: ${{ !inputs.dry-run }}
         shell: pwsh
         env:
           PSGALLERY_API_KEY: ${{ secrets.PSGALLERY_API_KEY }}
-          NUPKG: ${{ steps.pack.outputs.nupkg }}
+          NUPKG: ${{ runner.temp }}/release/${{ needs.build.outputs.package }}
         run: |
           Import-Module Microsoft.PowerShell.PSResourceGet -Force -RequiredVersion (Import-PowerShellDataFile ./ci/toolchain.psd1).Modules['Microsoft.PowerShell.PSResourceGet']
           Publish-PSResource -NupkgPath $env:NUPKG -Repository PSGallery -ApiKey $env:PSGALLERY_API_KEY -ErrorAction Stop
@@ -473,11 +605,10 @@ jobs:
       # which is landed by hand. That failure is loud and recoverable; a forced move would
       # silently drop whatever landed in between.
       - name: Record the release
-        if: ${{ !inputs.dry-run }}
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          TAG: ${{ steps.plan.outputs.next }}
-          COMMIT: ${{ steps.construct.outputs.sha }}
+          TAG: ${{ needs.build.outputs.next }}
+          COMMIT: ${{ needs.build.outputs.commit }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
         run: |
           set -euo pipefail
@@ -508,53 +639,66 @@ jobs:
       # The asset is the same file the gallery got, so anyone can hash what they were served
       # and compare it with a copy whose attestation they can check.
       - name: Publish the GitHub Release
-        if: ${{ !inputs.dry-run }}
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          TAG: ${{ steps.plan.outputs.next }}
-          NUPKG: ${{ steps.pack.outputs.nupkg }}
+          TAG: ${{ needs.build.outputs.next }}
+          NUPKG: ${{ runner.temp }}/release/${{ needs.build.outputs.package }}
         run: |
           set -euo pipefail
-          # From this release's heading to the separator that ends its section.
-          awk -v h="## [$TAG]" 'index($0, h) == 1 { on = 1 } on && $0 == "- - -" { exit } on' CHANGELOG.md > /tmp/notes.md
-          [ -s /tmp/notes.md ] || { echo "::error::no $TAG section in CHANGELOG.md"; exit 1; }
-          gh release create "$TAG" --draft --title "$TAG" --notes-file /tmp/notes.md --verify-tag
+          gh release create "$TAG" --draft --title "$TAG" --notes-file "$RUNNER_TEMP/release/notes.md" --verify-tag
           gh release upload "$TAG" "$NUPKG"
           gh release edit "$TAG" --draft=false
 
-      # The build branch has done its job once the commit exists, or failed to. Deleted on
-      # every outcome, including a dry run and a failure, so a re-run can create it again.
-      - name: Delete the build branch
-        if: ${{ always() && steps.construct.outputs.branch != '' }}
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-          BRANCH: ${{ steps.construct.outputs.branch }}
-        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" --silent
-
       - name: Summary
         env:
-          NEXT: ${{ steps.plan.outputs.next }}
-          BASE: ${{ steps.gate.outputs.sha }}
-          COMMIT: ${{ steps.construct.outputs.sha }}
-          SHA256: ${{ steps.pack.outputs.sha256 }}
+          NEXT: ${{ needs.build.outputs.next }}
+          BASE: ${{ needs.build.outputs.base }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+          SHA256: ${{ needs.build.outputs.sha256 }}
         run: |
           {
             echo "### $NEXT"
             echo
-            if [ "$DRY_RUN" = "true" ]; then
-              echo "Dry run: the version decided, the bump and changelog built on the runner and the module packed (sha256 \`$SHA256\`). Nothing was written: no branch, commit, attestation, publish or tag."
-              echo
-              awk -v h="## [$NEXT]" 'index($0, h) == 1 { on = 1 } on && $0 == "- - -" { exit } on' CHANGELOG.md
-            else
-              echo "Released. The tag, the changelog and ModuleVersion moved together."
-              echo "From commit \`$BASE\`, verified green before anything was created, and recorded as \`$COMMIT\`, which GitHub constructed and signed."
-              echo "Package sha256 \`$SHA256\` — attested, published to the gallery and attached to the release."
-              echo
-              echo '```powershell'
-              echo "Update-PSResource Greenroom     # or Install-PSResource Greenroom -TrustRepository"
-              echo "Update-GreenroomInstance        # move instances onto it"
-              echo '```'
-              echo
-              echo "PSGallery takes a few minutes to index a new version before it can be installed."
-            fi
+            echo "Released. The tag, the changelog and ModuleVersion moved together."
+            echo "From commit \`$BASE\`, verified green before anything was created, and recorded as \`$COMMIT\`, which GitHub constructed and signed."
+            echo "Package sha256 \`$SHA256\` — attested, published to the gallery and attached to the release."
+            echo
+            echo '```powershell'
+            echo "Update-PSResource Greenroom     # or Install-PSResource Greenroom -TrustRepository"
+            echo "Update-GreenroomInstance        # move instances onto it"
+            echo '```'
+            echo
+            echo "PSGallery takes a few minutes to index a new version before it can be installed."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  cleanup:
+    needs: [build, sign, publish]
+    if: always() && needs.build.outputs.branch != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - name: Mint an App token
+        id: app
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          # `client-id`, not `app-id`: the action carries deprecationMessage
+          # "Use 'client-id' instead" on the latter. They are DIFFERENT VALUES --
+          # the App ID is numeric, the Client ID looks like `Iv23li...` -- so this
+          # is not the same secret under a new name.
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          # Narrow the minted token below whatever the App was granted. The App should
+          # hold Contents: Read and write and nothing else, but this makes the scope
+          # explicit at the point of use and survives someone widening the App later.
+          permission-contents: write
+
+      # The build branch has done its job once the commit exists, or failed to. Deleted on
+      # every outcome, including a dry run and a failure, so a re-run can create it again.
+      - name: Delete the build branch
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BRANCH: ${{ needs.build.outputs.branch }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" --silent
