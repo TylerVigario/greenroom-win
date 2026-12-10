@@ -486,9 +486,28 @@ jobs:
       # If the publish then fails, a re-run packs the same tree into the same bytes and
       # attests them again: two attestations for one file, from two runs, both true.
       - name: Attest the package
+        id: attest
         uses: actions/attest-build-provenance@v4.2.2
         with:
           subject-path: ${{ runner.temp }}/release/${{ needs.build.outputs.package }}
+
+      # The bundle is one of the release's assets. The copy GitHub keeps can be deleted, and
+      # every lookup of it then fails; the one attached beside the package before the Release
+      # is published is frozen with it, and verifies with no copy on GitHub at all.
+      - name: Keep the bundle beside the package
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          PACKAGE: ${{ needs.build.outputs.package }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/provenance"
+          cp "$BUNDLE" "$RUNNER_TEMP/provenance/$PACKAGE.sigstore.json"
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: provenance
+          path: ${{ runner.temp }}/provenance
+          if-no-files-found: error
+          retention-days: 7
 
   publish:
     needs: [build, sign]
@@ -520,6 +539,11 @@ jobs:
       - uses: actions/download-artifact@v8.0.2
         with:
           name: release
+          path: ${{ runner.temp }}/release
+
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: provenance
           path: ${{ runner.temp }}/release
 
       - name: Check the package is the one built
@@ -634,10 +658,11 @@ jobs:
       # checkout, a version entry citing the runner's own bump commit, which never exists on
       # GitHub: v0.7.0's notes cited dfb7913 for the recorded d2bbf37).
       #
-      # Draft first, attach the package, publish last. Releases here are immutable, and
-      # publication is where the freeze falls: the tag and the asset cannot change after it.
-      # The asset is the same file the gallery got, so anyone can hash what they were served
-      # and compare it with a copy whose attestation they can check.
+      # Draft first, attach the package and its attestation bundle, publish last. Releases here
+      # are immutable, and publication is where the freeze falls: the tag and the assets cannot
+      # change after it. The package is the same file the gallery got, so anyone can hash what
+      # they were served and compare it with a copy whose attestation they can check, with
+      # the bundle beside it if GitHub's copy is gone.
       - name: Publish the GitHub Release
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
@@ -646,7 +671,7 @@ jobs:
         run: |
           set -euo pipefail
           gh release create "$TAG" --draft --title "$TAG" --notes-file "$RUNNER_TEMP/release/notes.md" --verify-tag
-          gh release upload "$TAG" "$NUPKG"
+          gh release upload "$TAG" "$NUPKG" "$NUPKG.sigstore.json"
           gh release edit "$TAG" --draft=false
 
       - name: Summary
@@ -661,7 +686,7 @@ jobs:
             echo
             echo "Released. The tag, the changelog and ModuleVersion moved together."
             echo "From commit \`$BASE\`, verified green before anything was created, and recorded as \`$COMMIT\`, which GitHub constructed and signed."
-            echo "Package sha256 \`$SHA256\` — attested, published to the gallery and attached to the release."
+            echo "Package sha256 \`$SHA256\` — attested, published to the gallery and attached to the release with its attestation bundle."
             echo
             echo '```powershell'
             echo "Update-PSResource Greenroom     # or Install-PSResource Greenroom -TrustRepository"
