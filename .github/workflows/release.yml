@@ -420,6 +420,24 @@ jobs:
         with:
           subject-path: ${{ steps.pack.outputs.nupkg }}
 
+      # THE RELEASE PUBLISHES ONLY WHILE MAIN IS WHERE IT BUILT. The version commit's parent is
+      # the commit the build started from, so it can reach main only by fast-forward. A pull
+      # request merged since then moves main past that parent: the commit could no longer
+      # land, and the version would be published with nothing in the tree to record it. So
+      # main is read again here, just before the point of no return, and a branch that has
+      # moved stops the release before anything is published. Run again, it builds from where
+      # main now is.
+      - name: Read main again
+        if: env.DRY_RUN != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BASE: ${{ steps.gate.outputs.sha }}
+        run: |
+          set -euo pipefail
+          now=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          [ "$now" = "$BASE" ] || { echo "::error::main moved from $BASE to $now since the build; nothing was published. Dispatch again."; exit 1; }
+          echo "main is still at $BASE"
+
       # THE POINT OF NO RETURN, and it comes FIRST. PSGallery does not allow a version to be
       # replaced, only deprecated, so publishing is the one step nothing can take back. The
       # record of a release -- the bump on main, the tag, the GitHub Release -- follows it
