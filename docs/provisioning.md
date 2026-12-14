@@ -134,9 +134,9 @@ supervised session starts.
 two steps, and only the first belongs to whatever delivered the module:
 
 ```powershell
-Update-PSResource Greenroom     # pwsh 7   -- or however the module got here
-Update-Module Greenroom         # 5.1      -- PowerShellGet, not PSResourceGet
-Update-GreenroomInstance        # move the instances onto it
+Update-PSResource Greenroom -TrustRepository   # pwsh 7 -- or however the module got here
+Update-Module Greenroom                        # 5.1    -- PowerShellGet, not PSResourceGet
+Update-GreenroomInstance                       # move the instances onto it
 ```
 
 `Update-GreenroomInstance` re-registers every instance whose assets are behind and restarts
