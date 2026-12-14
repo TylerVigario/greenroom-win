@@ -727,8 +727,8 @@ jobs:
             echo "Package sha256 \`$SHA256\` — attested, published to the gallery and attached to the release with its attestation bundle."
             echo
             echo '```powershell'
-            echo "Update-PSResource Greenroom     # or Install-PSResource Greenroom -TrustRepository"
-            echo "Update-GreenroomInstance        # move instances onto it"
+            echo "Update-PSResource Greenroom -TrustRepository   # first install: Install-PSResource Greenroom -TrustRepository"
+            echo "Update-GreenroomInstance                       # move instances onto it"
             echo '```'
             echo
             echo "PSGallery takes a few minutes to index a new version before it can be installed."
