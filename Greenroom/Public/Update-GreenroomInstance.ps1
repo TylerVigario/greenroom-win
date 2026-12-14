@@ -225,6 +225,10 @@ function Update-GreenroomInstance {
         # test cannot click -- gave a High-integrity process whose parent was that shell.
         if ($blocked) { $deferred.Add($n); continue }
 
+        # Quiet about an elevation it only carries forward -- see the announcement in Install.
+        # Reset in `finally`, so a failed re-registration cannot leave a later, hand-run
+        # Install in this session silent about elevation.
+        $script:QuietKeptElevation = $true
         try { Install-GreenroomInstance -Name $n -NoStart -Confirm:$false | Out-Null }
         catch {
             # Write-CommandError, and it is load-bearing. The module sets
@@ -238,6 +242,7 @@ function Update-GreenroomInstance {
                 "re-registering '$n' failed, it stays on $from -- $($_.Exception.Message)")
             continue
         }
+        finally { $script:QuietKeptElevation = $false }
 
         if ($NoRestart) {
             # Registered, not Updated: the task now names the new assets, but the session

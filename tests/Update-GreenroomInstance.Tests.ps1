@@ -133,6 +133,27 @@ Describe 'Update-GreenroomInstance' {
             -ParameterFilter { $Name -eq 'beta' }
     }
 
+    It 'has Install stay quiet about an elevation it only carries forward' {
+        # An update changes no setting, so Install's elevation announcement is not news here,
+        # and printed on every upgrade it split this command's table. Read inside Install,
+        # and again after it: the quiet must be over once the update is.
+        $script:quietSeen = @()
+        Mock -ModuleName Greenroom Install-GreenroomInstance {
+            $script:quietSeen += InModuleScope Greenroom { $script:QuietKeptElevation }
+        }
+        Update-GreenroomInstance
+        $script:quietSeen | Should -Be @($true)
+        InModuleScope Greenroom { $script:QuietKeptElevation } | Should -BeFalse
+    }
+
+    It 'is not left quiet by a re-registration that failed' {
+        # The failure path leaves the loop by `continue`, which is what would strand the flag
+        # set -- and a later, hand-run Install in the same session silent about elevation.
+        Mock -ModuleName Greenroom Install-GreenroomInstance { throw 'nope' }
+        Update-GreenroomInstance -ErrorAction SilentlyContinue
+        InModuleScope Greenroom { $script:QuietKeptElevation } | Should -BeFalse
+    }
+
     It 'does not restart an instance whose re-registration failed' {
         Mock -ModuleName Greenroom Install-GreenroomInstance { throw 'nope' }
         Update-GreenroomInstance -ErrorAction SilentlyContinue
