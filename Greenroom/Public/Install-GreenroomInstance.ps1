@@ -198,7 +198,14 @@ function Install-GreenroomInstance {
 
         # The one announcement of elevation, made whether it was asked for or kept from the
         # previous install -- see Resolve-InstallParameter.
-        if ($s.Elevated) {
+        #
+        # Except for an elevation merely KEPT while Update-GreenroomInstance re-registers.
+        # An update changes no setting, so the announcement's news -- that showing and hiding
+        # NOW need an elevated shell, and how to revoke it -- is not true of it, and printed
+        # on every upgrade it splits Update's table for a fact nothing changed. An operator
+        # who re-runs Install by hand is still told, kept or not, and so is anyone passing
+        # -Elevated; Get-GreenroomInstance's Elevated column says it at any time.
+        if ($s.Elevated -and -not ($s.ElevatedKept -and $script:QuietKeptElevation)) {
             $kept = if ($s.ElevatedKept) { ' (kept from its previous install)' } else { '' }
             Write-Warning ("'$($s.Instance)' runs ELEVATED$kept. Showing and hiding it now need an elevated shell too: " +
                            'UIPI blocks the window calls from a lower integrity level. Nothing on screen marks ' +

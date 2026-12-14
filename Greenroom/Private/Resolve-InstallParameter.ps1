@@ -108,10 +108,12 @@ function Resolve-InstallParameter {
                "from one -- its trust dialog repeats forever. Use a directory inside it, e.g. $(Join-Path $env:USERPROFILE $Name).")
     }
 
-    # Elevation inherits like the rest, but is ANNOUNCED every time rather than only under
-    # -Verbose, because it is security-relevant. Install-GreenroomInstance says it, once, for
-    # every elevated instance; ElevatedKept lets it add that this came from the previous
-    # install. A second warning here repeated the same revoke flag on every update.
+    # Elevation inherits like the rest, but is ANNOUNCED rather than only under -Verbose,
+    # because it is security-relevant. Install-GreenroomInstance says it, once, for every
+    # elevated instance it is run on; ElevatedKept lets it add that this came from the
+    # previous install, and lets it stay quiet when Update-GreenroomInstance is the caller
+    # and is only carrying elevation forward. A second warning here repeated the same
+    # revoke flag on every update.
     $elevatedKept = $false
     if (-not $Bound.ContainsKey('Elevated') -and $prev -and $prev.elevated) {
         $Elevated = $true

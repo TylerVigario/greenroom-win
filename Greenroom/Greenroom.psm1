@@ -27,6 +27,13 @@ $script:GreenroomModuleRoot = $PSScriptRoot
 # path by hand may sit in a directory that is not named for a version at all.
 $script:GreenroomModuleVersion = [version](Import-PowerShellDataFile (Join-Path $PSScriptRoot 'Greenroom.psd1')).ModuleVersion
 
+# True only while Update-GreenroomInstance is re-registering an instance, and read by
+# Install-GreenroomInstance's elevation announcement. Module state rather than a parameter,
+# because a parameter on a public command is public surface -- [Parameter(DontShow)] still
+# lists it in Get-Command -Syntax, measured on 7.7 and 5.1 -- and this is a conversation
+# between two of this module's own commands, not something an operator should pass.
+$script:QuietKeptElevation = $false
+
 # Win32.ps1 first and by name: it defines the P/Invoke surface the window helpers
 # bind against, so ordering here is load-bearing rather than alphabetical luck.
 $private = @(Join-Path $PSScriptRoot 'Private\Win32.ps1')

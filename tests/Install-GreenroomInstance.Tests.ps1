@@ -346,6 +346,57 @@ Describe 'Install-GreenroomInstance, elevated' {
         $elevation.Count | Should -Be 1
         "$($elevation[0])" | Should -Not -Match 'kept'
     }
+
+    # Update-GreenroomInstance sets the module's QuietKeptElevation around each re-register.
+    # An update changes no setting, so it is not told elevation on every upgrade -- but only
+    # an elevation KEPT goes unsaid, and every other warning still reaches the operator.
+    Context 'while Update-GreenroomInstance is re-registering' {
+
+        BeforeEach { InModuleScope Greenroom { $script:QuietKeptElevation = $true } }
+        AfterEach  { InModuleScope Greenroom { $script:QuietKeptElevation = $false } }
+
+        It 'says nothing about an elevation it only keeps' {
+            $null = Install-GreenroomInstance -Name probe -NoStart -Confirm:$false -WarningVariable w -WarningAction SilentlyContinue
+            @($w | Where-Object { "$_" -match 'ELEVATED' }).Count | Should -Be 0
+        }
+
+        It 'still announces an elevation asked for' {
+            $null = Install-GreenroomInstance -Name probe -Elevated -NoStart -Confirm:$false -WarningVariable w -WarningAction SilentlyContinue
+            @($w | Where-Object { "$_" -match 'ELEVATED' }).Count | Should -Be 1
+        }
+
+        It 'still passes on the warnings that are news' {
+            $null = Install-GreenroomInstance -Name probe -NoTrustSeed -NoStart -Confirm:$false -WarningVariable w -WarningAction SilentlyContinue
+            "$w" | Should -Match 'trust seed skipped'
+        }
+    }
+
+    # The two halves together: Update-GreenroomInstance driving the REAL Install, which is
+    # what an upgrade runs. Mocked Installs cannot show that Update hides only the one
+    # announcement -- a warning written by a mock body does not obey the -WarningAction the
+    # mock was called with -- so this is where silencing the call outright would fail.
+    Context 'run by Update-GreenroomInstance' {
+
+        BeforeEach {
+            Mock -ModuleName Greenroom Get-RegisteredInstanceName { 'probe' }
+            Mock -ModuleName Greenroom Get-InstanceAssetVersion { [version]'0.0.1' }
+            Mock -ModuleName Greenroom Get-MissingClaudeExe { $null }
+            Mock -ModuleName Greenroom Get-TaskRewriteBlocker { $null }
+            Mock -ModuleName Greenroom Invoke-ElevatedSelf { throw 'tripwire: Invoke-ElevatedSelf must not be reached' }
+            # A running session still on a limited token, so the real Install has something
+            # true to warn about under -NoStart: the task is Highest, the session is not.
+            Mock -ModuleName Greenroom Get-SessionProcess { [PSCustomObject]@{ Instance = 'probe'; Opaque = $false; Pid = 4242 } }
+            Mock -ModuleName Greenroom Test-SessionElevated { $false }
+        }
+
+        It 'prints no elevation announcement, and still the warning that is news' {
+            $warned = @(Update-GreenroomInstance -Name probe -NoRestart 3>&1 |
+                Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+            @($warned | Where-Object Message -Match 'runs ELEVATED').Count | Should -Be 0
+            @($warned | Where-Object Message -Match 'RUNNING session still has a limited token').Count | Should -Be 1
+            Should -Invoke -ModuleName Greenroom Register-GreenroomTask -Times 1 -Exactly
+        }
+    }
 }
 
 <#
