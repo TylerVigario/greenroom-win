@@ -10,6 +10,14 @@ verbatim. 0.1.0 at the bottom is hand-written and reads "Initial release." becau
 release has no changes to list — there is nothing it changed from.
 
 - - -
+## [v0.8.2](https://github.com/TylerVigario/greenroom-win/compare/v0.8.1..v0.8.2) - 2026-12-15
+#### Bug Fixes
+- (**update**) an upgrade no longer announces an elevation it only kept (#137) - ([0d0ccdb](https://github.com/TylerVigario/greenroom-win/commit/0d0ccdb1887e6450369418d446cf9596fefdc29b)) - Tyler Vigario, Claude Opus 5.5
+#### Documentation
+- the upgrade line trusts the gallery, as the install line does (#136) - ([1f25a84](https://github.com/TylerVigario/greenroom-win/commit/1f25a843adb9bdb4d22fad2bb57dd330cd04dc93)) - Tyler Vigario, Claude Opus 5.5
+
+- - -
+
 ## [v0.8.1](https://github.com/TylerVigario/greenroom-win/compare/v0.8.0..v0.8.1) - 2026-12-10
 #### Bug Fixes
 - (**launch**) grants reach claude through project settings, not --add-dir (#113) - ([03818ee](https://github.com/TylerVigario/greenroom-win/commit/03818ee383be208725b67a1880a795fbbdf2c299)) - Tyler Vigario, Claude Opus 5.5
